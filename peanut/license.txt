@@ -1,0 +1,11 @@
+Model Information:
+* title:	Peanut
+* source:	https://sketchfab.com/3d-models/peanut-3fb4baff1ad546d4ad76938f268ca2d7
+* author:	djr369 (https://sketchfab.com/djr369)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Peanut" (https://sketchfab.com/3d-models/peanut-3fb4baff1ad546d4ad76938f268ca2d7) by djr369 (https://sketchfab.com/djr369) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
