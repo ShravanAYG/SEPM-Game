@@ -5,11 +5,11 @@ static var _shared_mesh: SphereMesh
 static var _shared_material: StandardMaterial3D
 
 
-static func spawn(parent: Node, world_pos: Vector3, color: Color, burst_scale: float = 1.0, particle_count: int = 18) -> HitPlume:
+static func spawn(parent: Node, world_pos: Vector3, p_color: Color, burst_scale: float = 1.0, particle_count: int = 18) -> HitPlume:
 	if parent == null:
 		return null
 	var plume := HitPlume.new()
-	plume.setup(color, burst_scale, particle_count)
+	plume.setup(p_color, burst_scale, particle_count)
 	parent.add_child(plume)
 	plume.global_position = world_pos
 	plume.emitting = true
