@@ -66,16 +66,21 @@ func resume_game() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo:
 		var shop := get_parent().get_node_or_null("ShopMenu") as Control if get_parent() != null else null
 		if shop != null and shop.visible:
 			return
-		if visible:
-			if _has_started:
-				resume_game()
-		else:
-			open_pause_menu()
-		get_viewport().set_input_as_handled()
+		if event.keycode == KEY_TAB and visible:
+			_on_open_shop_pressed()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_ESCAPE:
+			if visible:
+				if _has_started:
+					resume_game()
+			else:
+				open_pause_menu()
+			get_viewport().set_input_as_handled()
 
 
 func _on_open_shop_pressed() -> void:

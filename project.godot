@@ -18,7 +18,6 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameManager="*res://scripts/game_manager.gd"
-GameManager="*res://scripts/game_manager.gd"
 AudioManager="*res://scripts/audio_manager.gd"
 SoundFX="*res://scripts/sound_fx.gd"
 LanManager="*res://scripts/lan_manager.gd"

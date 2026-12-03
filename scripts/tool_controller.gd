@@ -367,6 +367,7 @@ func _refresh_toolbar_buttons() -> void:
 
 
 func _open_pause_menu() -> void:
+	_clear_held_attack()
 	if _pause_overlay != null and _pause_overlay.has_method("open_pause_menu"):
 		_pause_overlay.call("open_pause_menu")
 
@@ -490,9 +491,6 @@ func _start_swing_down() -> void:
 	_swing_start_angle_deg = _current_angle_deg
 	_swing_queued = false
 	_reticle_pulse = 1.0
-	if AudioManager != null:
-		var td: ToolData = _tools_by_id.get(active_tool_id, null)
-		AudioManager.play_sfx("saw_hum" if (td != null and td.is_continuous) else "swing", -5.0)
 	if SoundFX != null:
 		SoundFX.play_swing(active_tool_id)
 
@@ -741,8 +739,6 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		_state = SwingState.RETURNING
 		_state_time = 0.0
 		_swing_queued = false
-		if AudioManager != null:
-			AudioManager.play_sfx("chilli_hit", -2.0)
 		if SoundFX != null:
 			SoundFX.set_saw_hum(false)
 			SoundFX.play_chilli_hit()
@@ -757,9 +753,6 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		var pts := base_pts * mult
 		_award_points(pts)
 		_shake_strength = maxf(_shake_strength, 0.075 if is_chain else 0.06)
-
-		if AudioManager != null:
-			AudioManager.play_sfx("kernel_blast" if is_chain else "shatter", -3.0)
 
 		var roasted_tag := "ROASTED! " if bool(result.get("roasted", false)) else ""
 		if bool(result.get("hazard_detonated", false)):
@@ -785,8 +778,6 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 			_spawn_popup(hit_pos, label_text, Color(1.0, 0.56, 0.2) if not roasted_tag.is_empty() else Color(1.0, 0.92, 0.45))
 	else:
 		_shake_strength = maxf(_shake_strength, 0.03)
-		if AudioManager != null:
-			AudioManager.play_sfx("crack", -4.0)
 		if SoundFX != null:
 			if is_chain:
 				SoundFX.play_chain_hit(int(result.get("chain_depth", 1)))
@@ -815,8 +806,6 @@ func _award_points(pts: int) -> void:
 func _activate_masala_fever() -> void:
 	_fever_timer = masala_fever_duration
 	Engine.time_scale = masala_fever_time_scale
-	if AudioManager != null:
-		AudioManager.play_sfx("fever", -2.0)
 	var spawner := get_parent()
 	if spawner != null and spawner.has_method("set_masala_fever"):
 		spawner.call("set_masala_fever", true)

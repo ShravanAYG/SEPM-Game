@@ -29,6 +29,17 @@ func _init_players() -> void:
 	add_child(_saw_player)
 
 
+func _exit_tree() -> void:
+	for p in _pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	if is_instance_valid(_saw_player):
+		_saw_player.stop()
+		_saw_player.stream = null
+	_streams.clear()
+
+
 func play_swing(tool_id: String) -> void:
 	match tool_id:
 		"mallet":
@@ -42,6 +53,9 @@ func play_swing(tool_id: String) -> void:
 func set_saw_hum(active: bool) -> void:
 	if _saw_player == null:
 		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null and bool(audio.get("muted")):
+		active = false
 	if active == _saw_active:
 		return
 	_saw_active = active
@@ -96,6 +110,9 @@ func play_equip() -> void:
 
 
 func _play(key: String, volume_db: float = -6.0, pitch_scale: float = 1.0) -> void:
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null and bool(audio.get("muted")):
+		return
 	if _pool.is_empty() or not _streams.has(key):
 		return
 	var p := _pool[_pool_index]
