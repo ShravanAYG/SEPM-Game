@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/shockwave_ring.gd" id="1_script"]
+
+[sub_resource type="TorusMesh" id="TorusMesh_shock"]
+inner_radius = 0.78
+outer_radius = 1.0
+rings = 24
+ring_segments = 12
+
+[node name="ShockwaveRing" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="RingMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("TorusMesh_shock")

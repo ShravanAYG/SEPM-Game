@@ -31,20 +31,33 @@ func _process(delta: float) -> void:
 		return
 
 	_elapsed += delta
-	var current_interval := maxf(min_spawn_interval, spawn_interval - _elapsed * 0.004)
+	var ramp := clampf(_elapsed / 60.0, 0.0, 1.0)
+	var current_interval := maxf(min_spawn_interval, spawn_interval - _elapsed * 0.0045)
 	if _masala_fever:
 		current_interval *= 0.42
 	_timer += delta
 	if _timer >= current_interval:
 		_timer -= current_interval
 		_spawn_fruit()
-		# Occasional double volley as pace ramps up (or guaranteed nut rain during Masala Fever)
-		if _masala_fever or (_elapsed > 10.0 and randf() < 0.25):
+		# Progressive 2-3 fruit volleys as pace ramps up (or dense nut rain during Masala Fever)
+		if _masala_fever:
+			_spawn_fruit()
+			if randf() < 0.45:
+				_spawn_fruit()
+		elif _elapsed > 26.0 and randf() < lerpf(0.18, 0.40, ramp):
+			_spawn_fruit()
+			if randf() < lerpf(0.18, 0.42, ramp):
+				_spawn_fruit()
+		elif _elapsed > 8.0 and randf() < 0.28:
 			_spawn_fruit()
 
 
 func set_masala_fever(active: bool) -> void:
 	_masala_fever = active
+	_prune_invalid()
+	for child in get_children():
+		if child is DryFruit and is_instance_valid(child):
+			(child as DryFruit).set_fever_bounce(active)
 
 
 func set_spawning_paused(paused: bool) -> void:
@@ -61,6 +74,24 @@ func clear_active_fruits() -> void:
 	_masala_fever = false
 
 
+func _effective_weight(item: DryFruitData) -> float:
+	var base := maxf(item.spawn_weight, 0.01)
+	var ramp := clampf(_elapsed / 60.0, 0.0, 1.0)
+	if item.is_hazard:
+		if _elapsed < 5.0:
+			return 0.0
+		return base * lerpf(0.55, 1.15, ramp)
+	if item.is_fever_trigger:
+		return base * (0.35 if _elapsed < 8.0 else 1.0)
+	if item.max_hp >= 5:
+		if _elapsed < 8.0:
+			return 0.0
+		return base * lerpf(0.45, 1.35, ramp)
+	if item.max_hp >= 2:
+		return base * lerpf(0.55, 1.2, ramp)
+	return base * lerpf(1.25, 0.85, ramp)
+
+
 func _pick_weighted_fruit() -> DryFruitData:
 	var candidates: Array[DryFruitData] = []
 	for item in fruit_catalog:
@@ -68,14 +99,15 @@ func _pick_weighted_fruit() -> DryFruitData:
 			continue
 		if _masala_fever and (item.is_hazard or item.is_fever_trigger):
 			continue
-		candidates.append(item)
+		if _effective_weight(item) > 0.0:
+			candidates.append(item)
 	if candidates.is_empty():
 		candidates = fruit_catalog
 
 	var total_weight := 0.0
 	for item in candidates:
 		if item != null:
-			total_weight += maxf(item.spawn_weight, 0.01)
+			total_weight += maxf(_effective_weight(item), 0.01)
 	if total_weight <= 0.0:
 		return candidates[0]
 	var roll := randf() * total_weight
@@ -83,7 +115,7 @@ func _pick_weighted_fruit() -> DryFruitData:
 	for item in candidates:
 		if item == null:
 			continue
-		acc += maxf(item.spawn_weight, 0.01)
+		acc += maxf(_effective_weight(item), 0.01)
 		if roll <= acc:
 			return item
 	return candidates[0]
@@ -129,6 +161,8 @@ func _spawn_fruit() -> void:
 
 	add_child(fruit)
 	fruit.configure(chosen)
+	if _masala_fever and fruit.has_method("set_fever_bounce"):
+		fruit.call("set_fever_bounce", true)
 	fruit.global_position = start_pos
 	fruit.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 

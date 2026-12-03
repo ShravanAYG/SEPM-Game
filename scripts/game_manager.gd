@@ -6,6 +6,7 @@ signal tool_unlocked(tool_id: String)
 signal equipped_tool_changed(tool_id: String)
 signal floor_unlocked(floor_id: String)
 signal equipped_floor_changed(floor_id: String)
+signal save_reset
 
 const DEFAULT_SAVE_PATH := "user://save.cfg"
 const STARTER_TOOL := "iron_rod"
@@ -160,3 +161,4 @@ func reset_save() -> void:
 	best_score_changed.emit(best_score)
 	equipped_tool_changed.emit(equipped_tool)
 	equipped_floor_changed.emit(equipped_floor)
+	save_reset.emit()

@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://scripts/fruit_spawner.gd" id="4_spawner"]
 [ext_resource type="Script" path="res://scripts/tool_controller.gd" id="5_hammer"]
 [ext_resource type="PackedScene" uid="uid://bwepk2k45bbjf" path="res://free_iron_rod/scene.gltf" id="6_ironrod"]
-[ext_resource type="PackedScene" uid="uid://6agcppbcl0qw" path="res://bloody_baseball_bat_with_nails/scene.gltf" id="7_bat"]
 [ext_resource type="PackedScene" path="res://scenes/tools/electric_saw.tscn" id="8_saw"]
 [ext_resource type="PackedScene" path="res://ui/shop_menu.tscn" id="9_shop"]
 [ext_resource type="Script" path="res://scripts/floor_manager.gd" id="10_floormgr"]
@@ -52,10 +51,6 @@ script = ExtResource("5_hammer")
 
 [node name="IronRodVisual" parent="mallet" instance=ExtResource("6_ironrod")]
 transform = Transform3D(-6.33815e-10, -0.02, 0, 0.0145, -8.74228e-10, 0, 0, 0, 0.02, 0.082, 0.9, -0.9)
-visible = false
-
-[node name="BloodyBatVisual" parent="mallet" instance=ExtResource("7_bat")]
-transform = Transform3D(3.4, 0, 0, 0, -1.48619e-07, -3.4, 0, 3.4, -1.48619e-07, 0.01, 0.9, -0.86)
 visible = false
 
 [node name="ElectricSawVisual" parent="mallet" instance=ExtResource("8_saw")]
@@ -202,6 +197,22 @@ theme_override_font_sizes/font_size = 24
 text = "Points: 0"
 horizontal_alignment = 2
 
+[node name="BestLabel" type="Label" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -310.0
+offset_top = 52.0
+offset_right = -150.0
+offset_bottom = 82.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.75, 0.9, 1, 0.95)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "Best: 0"
+horizontal_alignment = 2
+
 [node name="ShopButton" type="Button" parent="HUD"]
 anchors_preset = 1
 anchor_left = 1.0
@@ -271,16 +282,16 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -180.0
-offset_top = -100.0
-offset_right = 180.0
-offset_bottom = 100.0
+offset_left = -210.0
+offset_top = -130.0
+offset_right = 210.0
+offset_bottom = 130.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="HUD/GameOverPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="HUD/GameOverPanel/VBoxContainer"]
@@ -296,6 +307,31 @@ theme_override_font_sizes/font_size = 22
 text = "Final Score: 0"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="HUD/GameOverPanel/VBoxContainer"]
+[node name="BestScoreLabel" type="Label" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "Best Score: 0"
+horizontal_alignment = 1
+
+[node name="BalanceInfoLabel" type="Label" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
+theme_override_font_sizes/font_size = 18
+text = "Points Balance: 0 pts"
+horizontal_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="GameOverShopButton" type="Button" parent="HUD/GameOverPanel/VBoxContainer/ButtonRow"]
+custom_minimum_size = Vector2(140, 38)
+layout_mode = 2
+text = "Shop (Tab)"
+
+[node name="RestartButton" type="Button" parent="HUD/GameOverPanel/VBoxContainer/ButtonRow"]
+custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 text = "Play Again (R)"

@@ -16,6 +16,8 @@ var _close_button: Button
 var _tools_tab_button: Button
 var _floors_tab_button: Button
 var _reset_save_button: Button
+var _confirm_reset: bool = false
+var _confirm_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -41,12 +43,21 @@ func _ready() -> void:
 
 	if GameManager != null:
 		GameManager.balance_changed.connect(_on_economy_changed)
+		GameManager.best_score_changed.connect(_on_economy_changed)
 		GameManager.tool_unlocked.connect(_on_item_changed)
 		GameManager.equipped_tool_changed.connect(_on_item_changed)
 		GameManager.floor_unlocked.connect(_on_item_changed)
 		GameManager.equipped_floor_changed.connect(_on_item_changed)
+		GameManager.save_reset.connect(_on_save_reset)
 
 	_rebuild_cards()
+
+
+func _process(delta: float) -> void:
+	if _confirm_reset:
+		_confirm_timer -= delta
+		if _confirm_timer <= 0.0:
+			_clear_reset_confirm()
 
 
 func setup(tools: Array[ToolData], floors: Array[FloorData] = []) -> void:
@@ -63,12 +74,16 @@ func set_floors(floors: Array[FloorData]) -> void:
 
 
 func open_shop() -> void:
+	_clear_reset_confirm()
 	visible = true
 	get_tree().paused = true
+	if SoundFX != null:
+		SoundFX.set_saw_hum(false)
 	_rebuild_cards()
 
 
 func close_shop() -> void:
+	_clear_reset_confirm()
 	visible = false
 	get_tree().paused = false
 
@@ -97,11 +112,33 @@ func _on_item_changed(_id: String) -> void:
 		_rebuild_cards()
 
 
+func _on_save_reset() -> void:
+	_clear_reset_confirm()
+	if visible:
+		_rebuild_cards()
+
+
+func _clear_reset_confirm() -> void:
+	_confirm_reset = false
+	_confirm_timer = 0.0
+	if _reset_save_button != null:
+		_reset_save_button.text = "Reset Save"
+
+
 func _on_reset_save_pressed() -> void:
+	if not _confirm_reset:
+		_confirm_reset = true
+		_confirm_timer = 3.0
+		if _reset_save_button != null:
+			_reset_save_button.text = "Confirm Reset?"
+		return
+	_clear_reset_confirm()
 	if GameManager != null:
 		GameManager.reset_save()
 	if AudioManager != null:
 		AudioManager.play_sfx("crack", -4.0)
+	if SoundFX != null:
+		SoundFX.play_equip()
 	_rebuild_cards()
 
 
@@ -262,12 +299,15 @@ func _on_redeem_tool_pressed(tool_id: String, cost: int) -> void:
 	if GameManager != null and GameManager.redeem_tool(tool_id, cost):
 		if AudioManager != null:
 			AudioManager.play_sfx("shop_buy", -2.0)
+		if SoundFX != null:
+			SoundFX.play_redeem()
 	_rebuild_cards()
 
 
 func _on_equip_tool_pressed(tool_id: String) -> void:
-	if GameManager != null:
-		GameManager.equip_tool(tool_id)
+	if GameManager != null and GameManager.equip_tool(tool_id):
+		if SoundFX != null:
+			SoundFX.play_equip()
 	_rebuild_cards()
 
 

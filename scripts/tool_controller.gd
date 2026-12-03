@@ -1,5 +1,9 @@
 extends RigidBody3D
 
+const HitPlumeFx = preload("res://scripts/hit_plume.gd")
+const CrackParticlesFx = preload("res://scripts/crack_particles.gd")
+const FloatingPopupFx = preload("res://scripts/floating_popup.gd")
+
 signal score_changed(new_score: int)
 signal health_changed(new_hp: int, max_hp: int)
 signal tool_changed(tool_id: String)
@@ -60,8 +64,15 @@ var _camera_base_pos: Vector3 = Vector3.ZERO
 var _shake_strength: float = 0.0
 var _hitbox: Area3D
 var _hitbox_shape: CollisionShape3D
+var _handle_collider: CollisionShape3D
+var _head_collider: CollisionShape3D
+var _aim_reticle: MeshInstance3D
+var _reticle_mat: StandardMaterial3D
+var _aim_world_pos: Vector3 = Vector3.ZERO
+var _reticle_pulse: float = 0.0
 var _score_label: Label
 var _balance_label: Label
+var _best_label: Label
 var _health_label: Label
 var _combo_label: Label
 var _fever_label: Label
@@ -74,6 +85,8 @@ var _pause_overlay: Control
 var _pause_button: Button
 var _game_over_panel: Control
 var _game_over_score_label: Label
+var _game_over_best_label: Label
+var _game_over_balance_label: Label
 var _tool_buttons: Dictionary = {}
 var _has_mouse_aim: bool = false
 var _mouse_position: Vector2 = Vector2.ZERO
@@ -95,6 +108,8 @@ func _ready() -> void:
 	if dir.length_squared() > 0.0001:
 		_base_basis = Basis.looking_at(dir.normalized(), Vector3.UP)
 
+	_handle_collider = get_node_or_null("CollisionShape3D") as CollisionShape3D
+	_head_collider = get_node_or_null("CollisionShape3D2") as CollisionShape3D
 	_hitbox = get_node_or_null("Hitbox")
 	if _hitbox != null:
 		_hitbox.body_entered.connect(_on_hitbox_body_entered)
@@ -104,6 +119,7 @@ func _ready() -> void:
 	var strike_rot := _base_basis * Basis(Vector3.RIGHT, -deg_to_rad(strike_angle_deg))
 	_strike_head_offset = strike_rot * (local_hit_pos - pivot_local_offset)
 	_desired_pivot_position = pivot_world_position
+	_aim_world_pos = (pivot_world_position + _strike_head_offset).clamp(arena_bounds_min, arena_bounds_max)
 
 	_camera = get_node_or_null(camera_path) as Camera3D
 	if _camera != null:
@@ -113,12 +129,15 @@ func _ready() -> void:
 	_apply_angle(_current_angle_deg)
 
 	_init_tools()
+	_init_aim_reticle()
 	_bind_hud()
 
 	if GameManager != null:
 		GameManager.equipped_tool_changed.connect(_on_game_manager_equipped_tool_changed)
 		GameManager.balance_changed.connect(_on_game_manager_balance_changed)
+		GameManager.best_score_changed.connect(_on_game_manager_best_score_changed)
 		GameManager.tool_unlocked.connect(_on_game_manager_tool_unlocked)
+		GameManager.save_reset.connect(_on_game_manager_save_reset)
 		active_tool_id = GameManager.equipped_tool
 
 	equip_tool(active_tool_id)
@@ -127,6 +146,33 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	if SoundFX != null:
+		SoundFX.set_saw_hum(false)
+
+
+func _init_aim_reticle() -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.88
+	torus.outer_radius = 1.0
+	torus.rings = 32
+	torus.ring_segments = 8
+
+	_reticle_mat = StandardMaterial3D.new()
+	_reticle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_reticle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_reticle_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_reticle_mat.albedo_color = Color(0.55, 0.9, 1.0, 0.45)
+
+	_aim_reticle = MeshInstance3D.new()
+	_aim_reticle.name = "AimReticle"
+	_aim_reticle.mesh = torus
+	_aim_reticle.material_override = _reticle_mat
+	_aim_reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_aim_reticle.position = Vector3(_aim_world_pos.x, -2.79, _aim_world_pos.z)
+
+	var parent_node := get_parent()
+	if parent_node != null:
+		parent_node.add_child.call_deferred(_aim_reticle)
 
 
 func _init_tools() -> void:
@@ -159,6 +205,7 @@ func _bind_hud() -> void:
 		return
 
 	_balance_label = hud.get_node_or_null("BalanceLabel") as Label
+	_best_label = hud.get_node_or_null("BestLabel") as Label
 	_health_label = hud.get_node_or_null("HealthLabel") as Label
 	_combo_label = hud.get_node_or_null("ComboLabel") as Label
 	_fever_label = hud.get_node_or_null("FeverLabel") as Label
@@ -182,9 +229,14 @@ func _bind_hud() -> void:
 	if _game_over_panel != null:
 		_game_over_panel.visible = false
 		_game_over_score_label = _game_over_panel.find_child("FinalScoreLabel", true, false) as Label
+		_game_over_best_label = _game_over_panel.find_child("BestScoreLabel", true, false) as Label
+		_game_over_balance_label = _game_over_panel.find_child("BalanceInfoLabel", true, false) as Label
 		var restart_btn := _game_over_panel.find_child("RestartButton", true, false) as Button
 		if restart_btn != null:
 			restart_btn.pressed.connect(restart_game)
+		var go_shop_btn := _game_over_panel.find_child("GameOverShopButton", true, false) as Button
+		if go_shop_btn != null:
+			go_shop_btn.pressed.connect(func() -> void: _toggle_shop(true))
 
 	var tool_bar := hud.get_node_or_null("ToolBar")
 	if tool_bar != null:
@@ -204,6 +256,8 @@ func _on_toolbar_button_pressed(tool_id: String) -> void:
 		_toggle_shop(true)
 		return
 	if GameManager != null:
+		if GameManager.equipped_tool != tool_id and SoundFX != null:
+			SoundFX.play_equip()
 		GameManager.equip_tool(tool_id)
 	else:
 		equip_tool(tool_id)
@@ -217,8 +271,17 @@ func _on_game_manager_balance_changed(_new_balance: int) -> void:
 	_update_hud()
 
 
+func _on_game_manager_best_score_changed(_new_best: int) -> void:
+	_update_hud()
+
+
 func _on_game_manager_tool_unlocked(_tool_id: String) -> void:
 	_refresh_toolbar_buttons()
+
+
+func _on_game_manager_save_reset() -> void:
+	_refresh_toolbar_buttons()
+	_update_hud()
 
 
 func equip_tool(tool_id: String) -> void:
@@ -238,14 +301,25 @@ func equip_tool(tool_id: String) -> void:
 	swing_down_duration = td.swing_down_duration
 	return_duration = td.return_duration
 	_saw_tick_timer = 0.0
+	if tool_id != "electric_saw" and SoundFX != null:
+		SoundFX.set_saw_hum(false)
 
 	if _hitbox_shape != null and _hitbox_shape.shape is CapsuleShape3D:
 		var cap := _hitbox_shape.shape as CapsuleShape3D
 		cap.radius = td.hitbox_radius
 		cap.height = td.hitbox_height
 
+	_update_physics_colliders(tool_id)
 	_refresh_toolbar_buttons()
 	tool_changed.emit(tool_id)
+
+
+func _update_physics_colliders(tool_id: String) -> void:
+	if _handle_collider != null and _handle_collider.shape is CapsuleShape3D:
+		var handle_cap := _handle_collider.shape as CapsuleShape3D
+		handle_cap.radius = 0.14 if tool_id == "iron_rod" else (0.20 if tool_id == "electric_saw" else 0.278)
+	if _head_collider != null:
+		_head_collider.disabled = (tool_id != "mallet")
 
 
 func _refresh_toolbar_buttons() -> void:
@@ -272,12 +346,21 @@ func _toggle_shop(force_open: bool = false) -> void:
 	if _shop_menu == null:
 		return
 	if force_open and not _shop_menu.visible:
+		_clear_held_attack()
 		_shop_menu.call("open_shop")
 	elif not force_open:
 		if _shop_menu.visible:
 			_shop_menu.call("close_shop")
 		else:
+			_clear_held_attack()
 			_shop_menu.call("open_shop")
+
+
+func _clear_held_attack() -> void:
+	_is_attack_held = false
+	_swing_queued = false
+	if SoundFX != null:
+		SoundFX.set_saw_hum(false)
 
 
 func _input(event: InputEvent) -> void:
@@ -287,20 +370,28 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Always clear held attack state on release even when paused/shop/game over
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_is_attack_held = false
+	elif event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
+		_is_attack_held = false
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_TAB:
-				if not _is_game_over:
-					_toggle_shop()
+				_toggle_shop()
 				return
 			KEY_1:
-				_try_select_slot(0)
+				if not _is_game_over:
+					_try_select_slot(0)
 				return
 			KEY_2:
-				_try_select_slot(1)
+				if not _is_game_over:
+					_try_select_slot(1)
 				return
 			KEY_3:
-				_try_select_slot(2)
+				if not _is_game_over:
+					_try_select_slot(2)
 				return
 			KEY_R:
 				if _is_game_over:
@@ -317,14 +408,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mouse_position = event.position
 			_update_aim_target()
 			trigger_swing()
-		elif not event.pressed:
-			_is_attack_held = false
 	elif event is InputEventKey and event.keycode == KEY_SPACE:
 		if event.pressed and not event.echo:
 			_is_attack_held = true
 			trigger_swing()
-		elif not event.pressed:
-			_is_attack_held = false
 
 
 func _try_select_slot(index: int) -> void:
@@ -337,6 +424,8 @@ func _try_select_slot(index: int) -> void:
 		_toggle_shop(true)
 		return
 	if GameManager != null:
+		if GameManager.equipped_tool != td.tool_id and SoundFX != null:
+			SoundFX.play_equip()
 		GameManager.equip_tool(td.tool_id)
 	else:
 		equip_tool(td.tool_id)
@@ -358,9 +447,12 @@ func _start_swing_down() -> void:
 	_state_time = 0.0
 	_swing_start_angle_deg = _current_angle_deg
 	_swing_queued = false
+	_reticle_pulse = 1.0
 	if AudioManager != null:
 		var td: ToolData = _tools_by_id.get(active_tool_id, null)
 		AudioManager.play_sfx("saw_hum" if (td != null and td.is_continuous) else "swing", -5.0)
+	if SoundFX != null:
+		SoundFX.play_swing(active_tool_id)
 
 
 func _process(delta: float) -> void:
@@ -391,9 +483,23 @@ func _process(delta: float) -> void:
 		_flash_alpha = maxf(0.0, _flash_alpha - unscaled_delta * 1.4)
 		_damage_flash.color = Color(0.92, 0.08, 0.06, _flash_alpha)
 
+	var saw_spinning_active := (
+		active_tool_id == "electric_saw"
+		and _is_attack_held
+		and not _is_game_over
+		and _stun_timer <= 0.0
+		and (_shop_menu == null or not _shop_menu.visible)
+		and (_state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING)
+	)
 	if _saw_blade_pivot != null and active_tool_id == "electric_saw":
-		var spin_speed := 28.0 if (_is_attack_held and (_state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING)) else 4.5
+		var spin_speed := 28.0 if saw_spinning_active else 4.5
 		_saw_blade_pivot.rotate_x(spin_speed * delta)
+	if SoundFX != null:
+		SoundFX.set_saw_hum(saw_spinning_active)
+
+	if _reticle_pulse > 0.0:
+		_reticle_pulse = maxf(0.0, _reticle_pulse - unscaled_delta * 5.0)
+	_update_aim_reticle()
 
 	if _camera != null:
 		if _shake_strength > 0.001:
@@ -405,6 +511,29 @@ func _process(delta: float) -> void:
 			_shake_strength = lerpf(_shake_strength, 0.0, minf(1.0, delta * 14.0))
 		else:
 			_camera.position = _camera_base_pos
+
+
+func _update_aim_reticle() -> void:
+	if _aim_reticle == null:
+		return
+	var shop_open := _shop_menu != null and _shop_menu.visible
+	_aim_reticle.visible = not _is_game_over and not shop_open
+	if not _aim_reticle.visible:
+		return
+
+	var td: ToolData = _tools_by_id.get(active_tool_id, null)
+	var base_r := td.hitbox_radius if td != null else 0.35
+	var pulse_r := base_r * (1.0 + 0.16 * _reticle_pulse)
+	_aim_reticle.position = Vector3(_aim_world_pos.x, -2.79, _aim_world_pos.z)
+	_aim_reticle.scale = Vector3(pulse_r, 0.25, pulse_r)
+
+	if _reticle_mat != null:
+		if _stun_timer > 0.0:
+			_reticle_mat.albedo_color = Color(1.0, 0.24, 0.2, 0.72)
+		elif _fever_timer > 0.0:
+			_reticle_mat.albedo_color = Color(1.0, 0.85, 0.24, 0.62 + 0.2 * _reticle_pulse)
+		else:
+			_reticle_mat.albedo_color = Color(0.55, 0.9, 1.0, 0.38 + 0.34 * _reticle_pulse)
 
 
 func _physics_process(delta: float) -> void:
@@ -468,6 +597,7 @@ func _update_aim_target() -> void:
 	var hit = strike_plane.intersects_ray(ray_origin, ray_dir)
 	if hit is Vector3:
 		var clamped_target := (hit as Vector3).clamp(arena_bounds_min, arena_bounds_max)
+		_aim_world_pos = clamped_target
 		_desired_pivot_position = clamped_target - _strike_head_offset
 
 
@@ -517,6 +647,8 @@ func _try_hit_nut(body: Node3D) -> void:
 		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos, fling_impulse)
 		if not bool(result.get("hit", false)):
 			return
+		if active_tool_id == "electric_saw" and not bool(result.get("flung", false)) and not bool(result.get("hazard", false)):
+			CrackParticlesFx.spawn(get_parent(), hit_pos, Color(1.0, 0.82, 0.25, 1.0), 0.95, 10, true)
 		_handle_fruit_result(result, hit_pos, false)
 		return
 
@@ -525,7 +657,7 @@ func _try_hit_nut(body: Node3D) -> void:
 	if nut.freeze or nut.has_meta("scored"):
 		return
 	nut.set_meta("scored", true)
-	HitPlume.spawn(get_parent(), nut.global_position, Color(0.84, 0.67, 0.45, 0.95), 1.0, 18)
+	HitPlumeFx.spawn(get_parent(), nut.global_position, Color(0.84, 0.67, 0.45, 0.95), 1.0, 18)
 	nut.apply_central_impulse(impulse)
 	_award_points(10)
 	_update_hud()
@@ -541,6 +673,8 @@ func on_kernel_chain_hit(result: Dictionary) -> void:
 func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) -> void:
 	if bool(result.get("flung", false)):
 		_shake_strength = maxf(_shake_strength, 0.025)
+		if SoundFX != null:
+			SoundFX.play_fling()
 		_spawn_popup(hit_pos, "FLUNG!", Color(0.68, 0.9, 1.0))
 		return
 
@@ -553,6 +687,9 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		_swing_queued = false
 		if AudioManager != null:
 			AudioManager.play_sfx("chilli_hit", -2.0)
+		if SoundFX != null:
+			SoundFX.set_saw_hum(false)
+			SoundFX.play_chilli_hit()
 		_apply_player_damage(hp_dmg, hit_pos)
 		return
 
@@ -570,19 +707,35 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 
 		var roasted_tag := "ROASTED! " if bool(result.get("roasted", false)) else ""
 		if bool(result.get("hazard_detonated", false)):
+			if SoundFX != null:
+				SoundFX.play_chilli_detonate()
 			_spawn_popup(hit_pos, "CHILLI BLAST! +%d" % pts, Color(1.0, 0.62, 0.16))
 		elif bool(result.get("fever_trigger", false)):
 			_activate_masala_fever()
+			if SoundFX != null:
+				SoundFX.play_fever_start()
 			_spawn_popup(hit_pos, "MASALA FEVER! +%d" % pts, Color(1.0, 0.9, 0.25))
 		elif is_chain:
+			if SoundFX != null:
+				SoundFX.play_chain_hit(int(result.get("chain_depth", 1)))
 			_spawn_popup(hit_pos, "%sCHAIN! +%d" % [roasted_tag, pts], Color(1.0, 0.82, 0.35))
 		else:
+			if SoundFX != null:
+				if bool(result.get("kernel_burst", false)):
+					SoundFX.play_kernel_blast()
+				else:
+					SoundFX.play_shatter(combo)
 			var label_text := "%s+%d" % [roasted_tag, pts] if mult <= 1 else "%s+%d x%d!" % [roasted_tag, pts, mult]
 			_spawn_popup(hit_pos, label_text, Color(1.0, 0.56, 0.2) if not roasted_tag.is_empty() else Color(1.0, 0.92, 0.45))
 	else:
 		_shake_strength = maxf(_shake_strength, 0.03)
 		if AudioManager != null:
 			AudioManager.play_sfx("crack", -4.0)
+		if SoundFX != null:
+			if is_chain:
+				SoundFX.play_chain_hit(int(result.get("chain_depth", 1)))
+			else:
+				SoundFX.play_crack()
 		var hp_left := int(result.get("hp_left", 1))
 		var m_hp := int(result.get("max_hp", 1))
 		var crack_prefix := "CHAIN CRACK!" if is_chain else "CRACK!"
@@ -642,7 +795,7 @@ func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
 
 func _trigger_game_over() -> void:
 	_is_game_over = true
-	_is_attack_held = false
+	_clear_held_attack()
 	_end_masala_fever()
 	var spawner := get_parent()
 	if spawner != null and spawner.has_method("set_spawning_paused"):
@@ -651,11 +804,21 @@ func _trigger_game_over() -> void:
 		_game_over_panel.visible = true
 	if _game_over_score_label != null:
 		_game_over_score_label.text = "Final Score: %d" % score
+	if _game_over_best_label != null and GameManager != null:
+		var best := GameManager.best_score
+		if score > 0 and score >= best:
+			_game_over_best_label.text = "Best Score: %d (NEW BEST!)" % best
+			_game_over_best_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.3))
+		else:
+			_game_over_best_label.text = "Best Score: %d" % best
+			_game_over_best_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	if _game_over_balance_label != null and GameManager != null:
+		_game_over_balance_label.text = "Points Balance: %d pts" % GameManager.points_balance
 
 
 func restart_game() -> void:
 	_is_game_over = false
-	_is_attack_held = false
+	_clear_held_attack()
 	score = 0
 	player_hp = max_hp
 	combo = 0
@@ -677,27 +840,12 @@ func restart_game() -> void:
 
 	score_changed.emit(score)
 	health_changed.emit(player_hp, max_hp)
+	_refresh_toolbar_buttons()
 	_update_hud()
 
 
 func _spawn_popup(world_pos: Vector3, text: String, color: Color) -> void:
-	if _popup_layer == null or _camera == null or _camera.is_position_behind(world_pos):
-		return
-	var screen_pos := _camera.unproject_position(world_pos)
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.position = screen_pos - Vector2(40.0, 20.0)
-	lbl.add_theme_font_size_override("font_size", 24)
-	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.add_theme_constant_override("outline_size", 5)
-	_popup_layer.add_child(lbl)
-
-	var tw := lbl.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(lbl, "position:y", lbl.position.y - 48.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lbl, "modulate:a", 0.0, 0.65).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(lbl.queue_free)
+	FloatingPopupFx.spawn(_popup_layer, _camera, world_pos, text, color)
 
 
 func _update_hud() -> void:
@@ -705,6 +853,10 @@ func _update_hud() -> void:
 		_score_label.text = "Score: %d" % score
 	if _balance_label != null and GameManager != null:
 		_balance_label.text = "Points: %d" % GameManager.points_balance
+	if _best_label != null and GameManager != null:
+		_best_label.text = "Best: %d" % GameManager.best_score
+	if _game_over_balance_label != null and GameManager != null and _is_game_over:
+		_game_over_balance_label.text = "Points Balance: %d pts" % GameManager.points_balance
 	if _health_label != null:
 		_health_label.text = "HP: %d / %d" % [player_hp, max_hp]
 		var hp_ratio := float(player_hp) / float(maxi(max_hp, 1))

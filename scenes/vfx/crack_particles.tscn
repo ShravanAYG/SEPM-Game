@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/crack_particles.gd" id="1_script"]
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_default"]
+emission_shape = 1
+emission_sphere_radius = 0.14
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 2.2
+initial_velocity_max = 4.8
+gravity = Vector3(0, -13, 0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_chip"]
+size = Vector3(0.09, 0.045, 0.07)
+
+[node name="CrackParticles" type="GPUParticles3D"]
+emitting = false
+amount = 16
+lifetime = 0.62
+one_shot = true
+explosiveness = 0.95
+process_material = SubResource("ParticleProcessMaterial_default")
+draw_pass_1 = SubResource("BoxMesh_chip")
+script = ExtResource("1_script")
