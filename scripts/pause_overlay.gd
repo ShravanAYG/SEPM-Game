@@ -6,6 +6,7 @@ var _shop_button: Button
 var _restart_button: Button
 var _reset_save_button: Button
 var _mute_button: Button
+var _touch_mode_button: Button
 var _has_started: bool = false
 
 
@@ -17,6 +18,7 @@ func _ready() -> void:
 	_restart_button = find_child("RestartRunButton", true, false) as Button
 	_reset_save_button = find_child("ResetSaveButton", true, false) as Button
 	_mute_button = find_child("MuteButton", true, false) as Button
+	_touch_mode_button = find_child("TouchModeButton", true, false) as Button
 
 	if _resume_button != null:
 		_resume_button.pressed.connect(resume_game)
@@ -28,6 +30,8 @@ func _ready() -> void:
 		_reset_save_button.pressed.connect(_on_reset_save_pressed)
 	if _mute_button != null:
 		_mute_button.pressed.connect(_on_mute_pressed)
+	if _touch_mode_button != null:
+		_touch_mode_button.pressed.connect(_on_touch_mode_pressed)
 
 	# Show lightweight Start overlay on launch
 	open_start_menu()
@@ -108,3 +112,20 @@ func _on_mute_pressed() -> void:
 func _sync_mute_label() -> void:
 	if _mute_button != null and AudioManager != null:
 		_mute_button.text = "Audio: OFF" if AudioManager.muted else "Audio: ON"
+	_sync_touch_mode_label()
+
+
+func _on_touch_mode_pressed() -> void:
+	for ctrl in get_tree().get_nodes_in_group("tool_controller"):
+		if ctrl.has_method("cycle_mobile_controls_mode"):
+			ctrl.call("cycle_mobile_controls_mode")
+	_sync_touch_mode_label()
+
+
+func _sync_touch_mode_label() -> void:
+	if _touch_mode_button == null:
+		return
+	for ctrl in get_tree().get_nodes_in_group("tool_controller"):
+		if ctrl.has_method("get_mobile_controls_label"):
+			_touch_mode_button.text = str(ctrl.call("get_mobile_controls_label"))
+			return

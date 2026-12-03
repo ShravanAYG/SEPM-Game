@@ -64,19 +64,22 @@ horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="ResumeButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "Play Game"
 
 [node name="OpenShopButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-text = "Shop & Arenas (Tab)"
+theme_override_font_sizes/font_size = 17
+text = "Shop & Arenas"
 
 [node name="RestartRunButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer"]
 visible = false
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_override_font_sizes/font_size = 17
 text = "Restart Run"
 
 [node name="HBoxContainer" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer"]
@@ -84,11 +87,19 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="MuteButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Audio: ON"
 
+[node name="TouchModeButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Touch UI: AUTO"
+
 [node name="ResetSaveButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Reset Save"

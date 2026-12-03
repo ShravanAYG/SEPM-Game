@@ -83,6 +83,8 @@ var _shop_menu: Control
 var _shop_button: Button
 var _pause_overlay: Control
 var _pause_button: Button
+var _smash_button: Button
+var _hint_label: Label
 var _lan_menu: Control
 var _lan_button: Button
 var _match_timer_label: Label
@@ -97,6 +99,10 @@ var _game_over_balance_label: Label
 var _tool_buttons: Dictionary = {}
 var _has_mouse_aim: bool = false
 var _mouse_position: Vector2 = Vector2.ZERO
+var _active_touch_index: int = -1
+var _drag_distance_acc: float = 0.0
+var mobile_controls_mode: String = "auto" # "auto", "on", "off"
+var swipe_to_smash: bool = true
 var _combo_timer: float = 0.0
 var _fever_timer: float = 0.0
 var _stun_timer: float = 0.0
@@ -232,10 +238,16 @@ func _bind_hud() -> void:
 	_shop_button = hud.get_node_or_null("ShopButton") as Button
 	_pause_overlay = hud.get_node_or_null("PauseOverlay") as Control
 	_pause_button = hud.get_node_or_null("PauseButton") as Button
+	_smash_button = hud.get_node_or_null("SmashButton") as Button
+	_hint_label = hud.get_node_or_null("HintLabel") as Label
 	if _shop_button != null:
 		_shop_button.pressed.connect(_toggle_shop)
 	if _pause_button != null:
 		_pause_button.pressed.connect(_open_pause_menu)
+	if _smash_button != null:
+		_smash_button.button_down.connect(_on_smash_button_down)
+		_smash_button.button_up.connect(_on_smash_button_up)
+	_apply_mobile_ui_mode()
 	if _shop_menu != null and _shop_menu.has_method("setup"):
 		var floor_mgr := get_tree().get_first_node_in_group("floor_manager")
 		var floors: Array[FloorData] = floor_mgr.call("get_floor_catalog") if (floor_mgr != null and floor_mgr.has_method("get_floor_catalog")) else []
@@ -388,8 +400,61 @@ func _toggle_shop(force_open: bool = false) -> void:
 func _clear_held_attack() -> void:
 	_is_attack_held = false
 	_swing_queued = false
+	_active_touch_index = -1
+	_drag_distance_acc = 0.0
 	if SoundFX != null:
 		SoundFX.set_saw_hum(false)
+
+
+func is_mobile_ui_active() -> bool:
+	if mobile_controls_mode == "on":
+		return true
+	if mobile_controls_mode == "off":
+		return false
+	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+
+func cycle_mobile_controls_mode() -> void:
+	match mobile_controls_mode:
+		"auto":
+			mobile_controls_mode = "on"
+		"on":
+			mobile_controls_mode = "off"
+		_:
+			mobile_controls_mode = "auto"
+	_apply_mobile_ui_mode()
+
+
+func get_mobile_controls_label() -> String:
+	match mobile_controls_mode:
+		"on":
+			return "Touch UI: ON"
+		"off":
+			return "Touch UI: OFF"
+		_:
+			return "Touch UI: AUTO"
+
+
+func _apply_mobile_ui_mode() -> void:
+	var mobile_active := is_mobile_ui_active()
+	if _smash_button != null:
+		_smash_button.visible = mobile_active
+	if _hint_label != null:
+		if mobile_active:
+			_hint_label.text = "Tap or Swipe to Smash on floor! Use SMASH button or tap tools below."
+		else:
+			_hint_label.text = "Smash nuts on the floor! [1/2/3] Tools — [Tab] Shop — [L] LAN — Avoid Red Chillies!"
+
+
+func _on_smash_button_down() -> void:
+	if _is_game_over or (_shop_menu != null and _shop_menu.visible) or (_lan_menu != null and _lan_menu.visible):
+		return
+	_is_attack_held = true
+	trigger_swing()
+
+
+func _on_smash_button_up() -> void:
+	_is_attack_held = false
 
 
 func _toggle_lan_menu() -> void:
@@ -403,14 +468,28 @@ func _toggle_lan_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse and event.device == -1:
+		return
 	if event is InputEventMouseMotion:
 		_has_mouse_aim = true
 		_mouse_position = event.position
+	elif event is InputEventScreenDrag:
+		if _active_touch_index == -1 or event.index == _active_touch_index:
+			_active_touch_index = event.index
+			_has_mouse_aim = true
+			_mouse_position = event.position
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse and event.device == -1:
+		return
+
 	# Always clear held attack state on release even when paused/shop/game over
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_is_attack_held = false
+	elif event is InputEventScreenTouch and not event.pressed and event.index == _active_touch_index:
+		_active_touch_index = -1
+		_drag_distance_acc = 0.0
 		_is_attack_held = false
 	elif event is InputEventKey and event.keycode == KEY_SPACE and not event.pressed:
 		_is_attack_held = false
@@ -443,7 +522,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_game_over or (_shop_menu != null and _shop_menu.visible) or (_lan_menu != null and _lan_menu.visible):
 		return
 
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventScreenTouch and event.pressed:
+		if _active_touch_index == -1:
+			_active_touch_index = event.index
+		if event.index == _active_touch_index:
+			_is_attack_held = true
+			_drag_distance_acc = 0.0
+			_has_mouse_aim = true
+			_mouse_position = event.position
+			_update_aim_target()
+			trigger_swing()
+	elif event is InputEventScreenDrag and event.index == _active_touch_index:
+		_has_mouse_aim = true
+		_mouse_position = event.position
+		_update_aim_target()
+		if swipe_to_smash:
+			_drag_distance_acc += event.relative.length()
+			if _drag_distance_acc >= 90.0:
+				_drag_distance_acc = 0.0
+				trigger_swing()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and not event.is_echo():
 			_is_attack_held = true
 			_has_mouse_aim = true
