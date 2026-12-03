@@ -11,47 +11,19 @@ enum SwingState {
 	RETURNING,
 }
 
-const TOOLS := {
-	"iron_rod": {
-		"name": "Iron Rod",
-		"node_name": "IronRodVisual",
-		"damage": 1,
-		"hitbox_radius": 0.55,
-		"hitbox_height": 2.6,
-		"swing_down": 0.085,
-		"return_dur": 0.16,
-		"impulse": 0.28,
-	},
-	"mallet": {
-		"name": "Mallet",
-		"node_name": "Sketchfab_model",
-		"damage": 3,
-		"hitbox_radius": 0.92,
-		"hitbox_height": 2.65,
-		"swing_down": 0.11,
-		"return_dur": 0.22,
-		"impulse": 0.45,
-	},
-	"bloody_bat": {
-		"name": "Bloody Bat",
-		"node_name": "BloodyBatVisual",
-		"damage": 5,
-		"hitbox_radius": 1.05,
-		"hitbox_height": 2.85,
-		"swing_down": 0.13,
-		"return_dur": 0.25,
-		"impulse": 0.68,
-	},
-}
-
+@export var tool_catalog: Array[ToolData] = [
+	preload("res://resources/tools/iron_rod.tres"),
+	preload("res://resources/tools/mallet.tres"),
+	preload("res://resources/tools/electric_saw.tres"),
+]
 @export var pivot_world_position: Vector3 = Vector3(-1.45, -2.15, 1.95)
 @export var target_world_position: Vector3 = Vector3(0.0, -2.35, 1.005)
 @export var pivot_local_offset: Vector3 = Vector3(0.0, -0.63, -0.95)
 @export var ready_angle_deg: float = -5.0
 @export var strike_angle_deg: float = 82.0
-@export var swing_down_duration: float = 0.11
+@export var swing_down_duration: float = 0.085
 @export var hold_duration: float = 0.08
-@export var return_duration: float = 0.22
+@export var return_duration: float = 0.16
 @export var follow_speed: float = 22.0
 @export var strike_plane_origin: Vector3 = Vector3(0.0, -2.35, 1.0)
 @export var arena_bounds_min: Vector3 = Vector3(-3.0, -2.55, -4.5)
@@ -67,14 +39,19 @@ const TOOLS := {
 var score: int = 0
 var player_hp: int = 100
 var combo: int = 0
-var active_tool_id: String = "mallet"
+var active_tool_id: String = "iron_rod"
 
+var _tools_by_id: Dictionary = {}
+var _tool_visuals: Dictionary = {}
+var _saw_blade_pivot: Node3D
 var _state: SwingState = SwingState.IDLE
 var _state_time: float = 0.0
 var _current_angle_deg: float = -15.0
 var _swing_start_angle_deg: float = -15.0
 var _swing_queued: bool = false
 var _swing_id: int = 0
+var _is_attack_held: bool = false
+var _saw_tick_timer: float = 0.0
 var _base_basis: Basis = Basis.IDENTITY
 var _strike_head_offset: Vector3 = Vector3.ZERO
 var _desired_pivot_position: Vector3 = Vector3.ZERO
@@ -84,12 +61,15 @@ var _shake_strength: float = 0.0
 var _hitbox: Area3D
 var _hitbox_shape: CollisionShape3D
 var _score_label: Label
+var _balance_label: Label
 var _health_label: Label
 var _combo_label: Label
 var _fever_label: Label
 var _damage_flash: ColorRect
 var _fever_flash: ColorRect
 var _popup_layer: Control
+var _shop_menu: Control
+var _shop_button: Button
 var _game_over_panel: Control
 var _game_over_score_label: Label
 var _tool_buttons: Dictionary = {}
@@ -130,7 +110,15 @@ func _ready() -> void:
 	_current_angle_deg = ready_angle_deg
 	_apply_angle(_current_angle_deg)
 
+	_init_tools()
 	_bind_hud()
+
+	if GameManager != null:
+		GameManager.equipped_tool_changed.connect(_on_game_manager_equipped_tool_changed)
+		GameManager.balance_changed.connect(_on_game_manager_balance_changed)
+		GameManager.tool_unlocked.connect(_on_game_manager_tool_unlocked)
+		active_tool_id = GameManager.equipped_tool
+
 	equip_tool(active_tool_id)
 	_update_hud()
 
@@ -139,18 +127,49 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+func _init_tools() -> void:
+	var legacy_bat := get_node_or_null("BloodyBatVisual") as Node3D
+	if legacy_bat != null:
+		legacy_bat.visible = false
+
+	for tool_data in tool_catalog:
+		if tool_data == null:
+			continue
+		_tools_by_id[tool_data.tool_id] = tool_data
+		var vis := get_node_or_null(tool_data.visual_node_name) as Node3D
+		if vis == null and tool_data.visual_scene != null:
+			var inst := tool_data.visual_scene.instantiate() as Node3D
+			if inst != null:
+				inst.name = tool_data.visual_node_name
+				add_child(inst)
+				vis = inst
+		if vis != null:
+			vis.visible = false
+			_tool_visuals[tool_data.tool_id] = vis
+			if tool_data.tool_id == "electric_saw":
+				_saw_blade_pivot = vis.get_node_or_null("BladePivot") as Node3D
+
+
 func _bind_hud() -> void:
 	_score_label = get_node_or_null(score_label_path) as Label
 	var hud := get_node_or_null("../HUD")
 	if hud == null:
 		return
 
+	_balance_label = hud.get_node_or_null("BalanceLabel") as Label
 	_health_label = hud.get_node_or_null("HealthLabel") as Label
 	_combo_label = hud.get_node_or_null("ComboLabel") as Label
 	_fever_label = hud.get_node_or_null("FeverLabel") as Label
 	_damage_flash = hud.get_node_or_null("DamageFlash") as ColorRect
 	_fever_flash = hud.get_node_or_null("FeverFlash") as ColorRect
 	_popup_layer = hud.get_node_or_null("PopupLayer") as Control
+	_shop_menu = hud.get_node_or_null("ShopMenu") as Control
+	_shop_button = hud.get_node_or_null("ShopButton") as Button
+	if _shop_button != null:
+		_shop_button.pressed.connect(_toggle_shop)
+	if _shop_menu != null and _shop_menu.has_method("setup"):
+		_shop_menu.call("setup", tool_catalog)
+
 	_game_over_panel = hud.get_node_or_null("GameOverPanel") as Control
 	if _game_over_panel != null:
 		_game_over_panel.visible = false
@@ -161,37 +180,91 @@ func _bind_hud() -> void:
 
 	var tool_bar := hud.get_node_or_null("ToolBar")
 	if tool_bar != null:
-		for id in ["iron_rod", "mallet", "bloody_bat"]:
-			var btn := tool_bar.get_node_or_null(id) as Button
+		for i in range(tool_catalog.size()):
+			var td := tool_catalog[i]
+			if td == null:
+				continue
+			var btn := tool_bar.get_node_or_null(td.tool_id) as Button
 			if btn != null:
-				_tool_buttons[id] = btn
-				btn.pressed.connect(equip_tool.bind(id))
+				_tool_buttons[td.tool_id] = btn
+				btn.pressed.connect(_on_toolbar_button_pressed.bind(td.tool_id))
+
+
+func _on_toolbar_button_pressed(tool_id: String) -> void:
+	if GameManager != null and not GameManager.is_tool_unlocked(tool_id):
+		_refresh_toolbar_buttons()
+		_toggle_shop(true)
+		return
+	if GameManager != null:
+		GameManager.equip_tool(tool_id)
+	else:
+		equip_tool(tool_id)
+
+
+func _on_game_manager_equipped_tool_changed(tool_id: String) -> void:
+	equip_tool(tool_id)
+
+
+func _on_game_manager_balance_changed(_new_balance: int) -> void:
+	_update_hud()
+
+
+func _on_game_manager_tool_unlocked(_tool_id: String) -> void:
+	_refresh_toolbar_buttons()
 
 
 func equip_tool(tool_id: String) -> void:
-	if not TOOLS.has(tool_id):
+	if not _tools_by_id.has(tool_id):
 		return
-	active_tool_id = tool_id
-	var cfg: Dictionary = TOOLS[tool_id]
+	if GameManager != null and not GameManager.is_tool_unlocked(tool_id):
+		return
 
-	for id in TOOLS.keys():
-		var vis := get_node_or_null(TOOLS[id]["node_name"]) as Node3D
+	active_tool_id = tool_id
+	var td: ToolData = _tools_by_id[tool_id]
+
+	for id in _tool_visuals.keys():
+		var vis := _tool_visuals[id] as Node3D
 		if vis != null:
 			vis.visible = (id == tool_id)
 
-	swing_down_duration = float(cfg["swing_down"])
-	return_duration = float(cfg["return_dur"])
+	swing_down_duration = td.swing_down_duration
+	return_duration = td.return_duration
+	_saw_tick_timer = 0.0
 
 	if _hitbox_shape != null and _hitbox_shape.shape is CapsuleShape3D:
 		var cap := _hitbox_shape.shape as CapsuleShape3D
-		cap.radius = float(cfg["hitbox_radius"])
-		cap.height = float(cfg["hitbox_height"])
+		cap.radius = td.hitbox_radius
+		cap.height = td.hitbox_height
 
-	for id in _tool_buttons.keys():
-		var btn := _tool_buttons[id] as Button
-		btn.button_pressed = (id == tool_id)
-
+	_refresh_toolbar_buttons()
 	tool_changed.emit(tool_id)
+
+
+func _refresh_toolbar_buttons() -> void:
+	for i in range(tool_catalog.size()):
+		var td := tool_catalog[i]
+		if td == null or not _tool_buttons.has(td.tool_id):
+			continue
+		var btn := _tool_buttons[td.tool_id] as Button
+		var unlocked := GameManager == null or GameManager.is_tool_unlocked(td.tool_id)
+		var slot := i + 1
+		if unlocked:
+			btn.text = "[%d] %s (%d dmg)" % [slot, td.display_name, td.damage]
+		else:
+			btn.text = "[%d] %s (%d pts)" % [slot, td.display_name, td.cost]
+		btn.button_pressed = (td.tool_id == active_tool_id)
+
+
+func _toggle_shop(force_open: bool = false) -> void:
+	if _shop_menu == null:
+		return
+	if force_open and not _shop_menu.visible:
+		_shop_menu.call("open_shop")
+	elif not force_open:
+		if _shop_menu.visible:
+			_shop_menu.call("close_shop")
+		else:
+			_shop_menu.call("open_shop")
 
 
 func _input(event: InputEvent) -> void:
@@ -203,30 +276,57 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_TAB:
+				if not _is_game_over:
+					_toggle_shop()
+				return
 			KEY_1:
-				equip_tool("iron_rod")
+				_try_select_slot(0)
 				return
 			KEY_2:
-				equip_tool("mallet")
+				_try_select_slot(1)
 				return
 			KEY_3:
-				equip_tool("bloody_bat")
+				_try_select_slot(2)
 				return
 			KEY_R:
 				if _is_game_over:
 					restart_game()
 					return
 
-	if _is_game_over:
+	if _is_game_over or (_shop_menu != null and _shop_menu.visible):
 		return
 
-	if event is InputEventMouseButton and event.pressed and not event.is_echo() and event.button_index == MOUSE_BUTTON_LEFT:
-		_has_mouse_aim = true
-		_mouse_position = event.position
-		_update_aim_target()
-		trigger_swing()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
-		trigger_swing()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and not event.is_echo():
+			_is_attack_held = true
+			_has_mouse_aim = true
+			_mouse_position = event.position
+			_update_aim_target()
+			trigger_swing()
+		elif not event.pressed:
+			_is_attack_held = false
+	elif event is InputEventKey and event.keycode == KEY_SPACE:
+		if event.pressed and not event.echo:
+			_is_attack_held = true
+			trigger_swing()
+		elif not event.pressed:
+			_is_attack_held = false
+
+
+func _try_select_slot(index: int) -> void:
+	if index < 0 or index >= tool_catalog.size():
+		return
+	var td := tool_catalog[index]
+	if td == null:
+		return
+	if GameManager != null and not GameManager.is_tool_unlocked(td.tool_id):
+		_toggle_shop(true)
+		return
+	if GameManager != null:
+		GameManager.equip_tool(td.tool_id)
+	else:
+		equip_tool(td.tool_id)
 
 
 func trigger_swing() -> void:
@@ -240,6 +340,7 @@ func trigger_swing() -> void:
 
 func _start_swing_down() -> void:
 	_swing_id += 1
+	_saw_tick_timer = 0.0
 	_state = SwingState.SWINGING_DOWN
 	_state_time = 0.0
 	_swing_start_angle_deg = _current_angle_deg
@@ -274,6 +375,10 @@ func _process(delta: float) -> void:
 		_flash_alpha = maxf(0.0, _flash_alpha - unscaled_delta * 1.4)
 		_damage_flash.color = Color(0.92, 0.08, 0.06, _flash_alpha)
 
+	if _saw_blade_pivot != null and active_tool_id == "electric_saw":
+		var spin_speed := 28.0 if (_is_attack_held and (_state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING)) else 4.5
+		_saw_blade_pivot.rotate_x(spin_speed * delta)
+
 	if _camera != null:
 		if _shake_strength > 0.001:
 			_camera.position = _camera_base_pos + Vector3(
@@ -292,25 +397,35 @@ func _physics_process(delta: float) -> void:
 	var follow_t := 1.0 - exp(-follow_speed * delta)
 	pivot_world_position = pivot_world_position.lerp(_desired_pivot_position, follow_t)
 
+	var active_tool: ToolData = _tools_by_id.get(active_tool_id, null)
+	var is_continuous := active_tool != null and active_tool.is_continuous
+
 	match _state:
 		SwingState.IDLE:
 			pass
 		SwingState.SWINGING_DOWN:
 			_state_time += delta
-			var t := clampf(_state_time / swing_down_duration, 0.0, 1.0)
+			var t := clampf(_state_time / maxf(swing_down_duration, 0.01), 0.0, 1.0)
 			var eased := t * t
 			_current_angle_deg = lerpf(_swing_start_angle_deg, strike_angle_deg, eased)
 			if t >= 1.0:
 				_state = SwingState.HOLDING
 				_state_time = 0.0
+				_saw_tick_timer = 0.0
 		SwingState.HOLDING:
 			_state_time += delta
-			if _state_time >= hold_duration:
+			if is_continuous and _is_attack_held and not _is_game_over and _stun_timer <= 0.0:
+				_saw_tick_timer += delta
+				var tick_int := maxf(active_tool.tick_interval, 0.05)
+				if _saw_tick_timer >= tick_int:
+					_saw_tick_timer -= tick_int
+					_swing_id += 1
+			elif _state_time >= hold_duration:
 				_state = SwingState.RETURNING
 				_state_time = 0.0
 		SwingState.RETURNING:
 			_state_time += delta
-			var t := clampf(_state_time / return_duration, 0.0, 1.0)
+			var t := clampf(_state_time / maxf(return_duration, 0.01), 0.0, 1.0)
 			var eased := 1.0 - pow(1.0 - t, 2.0)
 			_current_angle_deg = lerpf(strike_angle_deg, ready_angle_deg, eased)
 			if t >= 1.0:
@@ -360,9 +475,9 @@ func _try_hit_nut(body: Node3D) -> void:
 	if not (body is RigidBody3D) or body == self:
 		return
 
-	var cfg: Dictionary = TOOLS[active_tool_id]
-	var dmg: int = int(cfg["damage"])
-	var impulse_power: float = float(cfg["impulse"])
+	var td: ToolData = _tools_by_id.get(active_tool_id, null)
+	var dmg: int = td.damage if td != null else 1
+	var impulse_power: float = td.impulse_power if td != null else 0.28
 	var impulse := Vector3(
 		randf_range(-0.35, 0.35),
 		0.25,
@@ -394,8 +509,7 @@ func _try_hit_nut(body: Node3D) -> void:
 	nut.set_meta("scored", true)
 	HitPlume.spawn(get_parent(), nut.global_position, Color(0.84, 0.67, 0.45, 0.95), 1.0, 18)
 	nut.apply_central_impulse(impulse)
-	score += 10
-	score_changed.emit(score)
+	_award_points(10)
 	_update_hud()
 
 
@@ -415,6 +529,7 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 	if bool(result.get("hazard", false)):
 		var hp_dmg := int(result.get("hazard_damage", 25))
 		_stun_timer = chilli_stun_duration
+		_is_attack_held = false
 		_state = SwingState.RETURNING
 		_state_time = 0.0
 		_swing_queued = false
@@ -427,9 +542,8 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		var mult := mini(combo, 5)
 		var base_pts := int(result.get("points", 10))
 		var pts := base_pts * mult
-		score += pts
+		_award_points(pts)
 		_shake_strength = maxf(_shake_strength, 0.075 if is_chain else 0.06)
-		score_changed.emit(score)
 
 		if bool(result.get("hazard_detonated", false)):
 			_spawn_popup(hit_pos, "CHILLI BLAST! +%d" % pts, Color(1.0, 0.62, 0.16))
@@ -449,6 +563,16 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		_spawn_popup(hit_pos, "%s (%d/%d)" % [crack_prefix, hp_left, m_hp], Color(0.95, 0.85, 0.72))
 
 	_update_hud()
+
+
+func _award_points(pts: int) -> void:
+	if pts <= 0:
+		return
+	score += pts
+	if GameManager != null:
+		GameManager.add_points(pts)
+		GameManager.update_best_score(score)
+	score_changed.emit(score)
 
 
 func _activate_masala_fever() -> void:
@@ -490,6 +614,7 @@ func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
 
 func _trigger_game_over() -> void:
 	_is_game_over = true
+	_is_attack_held = false
 	_end_masala_fever()
 	var spawner := get_parent()
 	if spawner != null and spawner.has_method("set_spawning_paused"):
@@ -502,6 +627,7 @@ func _trigger_game_over() -> void:
 
 func restart_game() -> void:
 	_is_game_over = false
+	_is_attack_held = false
 	score = 0
 	player_hp = max_hp
 	combo = 0
@@ -549,6 +675,8 @@ func _spawn_popup(world_pos: Vector3, text: String, color: Color) -> void:
 func _update_hud() -> void:
 	if _score_label != null:
 		_score_label.text = "Score: %d" % score
+	if _balance_label != null and GameManager != null:
+		_balance_label.text = "Points: %d" % GameManager.points_balance
 	if _health_label != null:
 		_health_label.text = "HP: %d / %d" % [player_hp, max_hp]
 		var hp_ratio := float(player_hp) / float(maxi(max_hp, 1))

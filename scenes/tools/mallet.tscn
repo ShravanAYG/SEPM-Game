@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://ut6u4u21hcfj" path="res://scene.gltf" id="1_mallet"]
+
+[node name="MalletVisual" type="Node3D"]
+
+[node name="MalletScene" parent="." instance=ExtResource("1_mallet")]
+freeze = true
+collision_layer = 0
+collision_mask = 0

@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grip"]
+albedo_color = Color(0.16, 0.17, 0.2, 1)
+roughness = 0.7
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_handle"]
+material = SubResource("StandardMaterial3D_grip")
+top_radius = 0.09
+bottom_radius = 0.1
+height = 1.45
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_housing"]
+albedo_color = Color(0.92, 0.58, 0.08, 1)
+metallic = 0.35
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_motor"]
+material = SubResource("StandardMaterial3D_housing")
+size = Vector3(0.42, 0.56, 0.72)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steel"]
+albedo_color = Color(0.78, 0.82, 0.88, 1)
+metallic = 0.88
+roughness = 0.22
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_blade"]
+material = SubResource("StandardMaterial3D_steel")
+top_radius = 0.78
+bottom_radius = 0.78
+height = 0.05
+radial_segments = 24
+
+[sub_resource type="BoxMesh" id="BoxMesh_tooth"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.12, 0.055, 0.22)
+
+[node name="ElectricSawVisual" type="Node3D"]
+
+[node name="Handle" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.65, -0.95)
+mesh = SubResource("CylinderMesh_handle")
+
+[node name="MotorBody" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 1.46, -0.92)
+mesh = SubResource("BoxMesh_motor")
+
+[node name="BladePivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 1.92, -0.88)
+
+[node name="BladeDisc" type="MeshInstance3D" parent="BladePivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_blade")
+
+[node name="ToothN" type="MeshInstance3D" parent="BladePivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0.78, 0)
+mesh = SubResource("BoxMesh_tooth")
+
+[node name="ToothS" type="MeshInstance3D" parent="BladePivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, -0.78, 0)
+mesh = SubResource("BoxMesh_tooth")
+
+[node name="ToothE" type="MeshInstance3D" parent="BladePivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0.78)
+mesh = SubResource("BoxMesh_tooth")
+
+[node name="ToothW" type="MeshInstance3D" parent="BladePivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, -0.78)
+mesh = SubResource("BoxMesh_tooth")
