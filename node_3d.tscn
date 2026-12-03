@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://6agcppbcl0qw" path="res://bloody_baseball_bat_with_nails/scene.gltf" id="7_bat"]
 [ext_resource type="PackedScene" path="res://scenes/tools/electric_saw.tscn" id="8_saw"]
 [ext_resource type="PackedScene" path="res://ui/shop_menu.tscn" id="9_shop"]
+[ext_resource type="PackedScene" path="res://ui/lan_menu.tscn" id="10_lan"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_6oi1r"]
 
@@ -225,15 +226,15 @@ theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.92)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 17
-text = "Smash nuts on the floor! [1/2/3] Tools — [Tab] Shop — Avoid Red Chillies!"
+text = "Smash nuts on the floor! [1/2/3] Tools — [Tab] Shop — [L] LAN — Avoid Red Chillies!"
 
 [node name="BalanceLabel" type="Label" parent="HUD"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -280.0
+offset_left = -430.0
 offset_top = 18.0
-offset_right = -150.0
+offset_right = -270.0
 offset_bottom = 54.0
 grow_horizontal = 0
 theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
@@ -247,12 +248,81 @@ horizontal_alignment = 2
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -136.0
+offset_left = -256.0
+offset_top = 16.0
+offset_right = -140.0
+offset_bottom = 54.0
+grow_horizontal = 0
+text = "Shop (Tab)"
+
+[node name="LanButton" type="Button" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -132.0
 offset_top = 16.0
 offset_right = -20.0
 offset_bottom = 54.0
 grow_horizontal = 0
-text = "Shop (Tab)"
+text = "LAN (L)"
+
+[node name="MatchTimerLabel" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 66.0
+offset_right = 120.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.7, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 26
+text = "TIME 01:30"
+horizontal_alignment = 1
+
+[node name="SyncStatusLabel" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 60.0
+offset_right = -20.0
+offset_bottom = 86.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+text = "LAN HOST"
+horizontal_alignment = 2
+
+[node name="LiveLeaderboardPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -280.0
+offset_top = 92.0
+offset_right = -20.0
+offset_bottom = 220.0
+grow_horizontal = 0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="HUD/LiveLeaderboardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BoardTitle" type="Label" parent="HUD/LiveLeaderboardPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+text = "Match Leaderboard"
+
+[node name="LeaderboardText" type="Label" parent="HUD/LiveLeaderboardPanel/VBoxContainer"]
+layout_mode = 2
+text = "#1 Player: 0"
 
 [node name="ToolBar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 7
@@ -289,6 +359,9 @@ button_group = SubResource("ButtonGroup_tools")
 text = "[3] Electric Saw (1000 pts)"
 
 [node name="ShopMenu" parent="HUD" instance=ExtResource("9_shop")]
+visible = false
+
+[node name="LanMenu" parent="HUD" instance=ExtResource("10_lan")]
 visible = false
 
 [node name="GameOverPanel" type="PanelContainer" parent="HUD"]

@@ -6,6 +6,7 @@ const MAX_CHAIN_DEPTH: int = 3
 
 @export var data: DryFruitData
 
+var fruit_id: int = 0
 var hp: int = 1
 var _consumed: bool = false
 var _last_hit_swing_id: int = -1
@@ -336,3 +337,23 @@ func _play_crack_pulse() -> void:
 	var tween := create_tween()
 	_visual_root.scale = Vector3(1.18, 0.82, 1.18)
 	tween.tween_property(_visual_root, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func apply_remote_sync_outcome(new_hp: int, shattered: bool, hit_world_pos: Vector3, flung: bool, fling_vel: Vector3) -> void:
+	if _consumed or data == null:
+		return
+	var parent_node := get_parent() if get_parent() != null else get_tree().current_scene
+	var plume_pos := hit_world_pos if hit_world_pos != Vector3.ZERO else global_position
+	if flung:
+		linear_velocity = fling_vel
+		angular_velocity = Vector3(randf_range(-10.0, 10.0), randf_range(-10.0, 10.0), randf_range(-10.0, 10.0))
+		return
+	if shattered:
+		_consumed = true
+		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 24)
+		queue_free()
+		return
+	hp = maxi(new_hp, 1)
+	_update_crack_overlay()
+	HitPlume.spawn(parent_node, plume_pos, data.plume_color, 0.85, 14)
+	_play_crack_pulse()

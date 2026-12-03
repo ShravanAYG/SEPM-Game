@@ -70,7 +70,14 @@ var _fever_flash: ColorRect
 var _popup_layer: Control
 var _shop_menu: Control
 var _shop_button: Button
+var _lan_menu: Control
+var _lan_button: Button
+var _match_timer_label: Label
+var _sync_status_label: Label
+var _live_board_panel: Control
+var _live_board_list: Label
 var _game_over_panel: Control
+var _game_over_title_label: Label
 var _game_over_score_label: Label
 var _tool_buttons: Dictionary = {}
 var _has_mouse_aim: bool = false
@@ -80,6 +87,8 @@ var _fever_timer: float = 0.0
 var _stun_timer: float = 0.0
 var _is_game_over: bool = false
 var _flash_alpha: float = 0.0
+var _pose_sync_timer: float = 0.0
+var _remote_tools: Dictionary = {} # peer_id -> { root: Node3D, visuals: Dictionary, label: Label3D, target_xf: Transform3D }
 
 
 func _ready() -> void:
@@ -119,8 +128,15 @@ func _ready() -> void:
 		GameManager.tool_unlocked.connect(_on_game_manager_tool_unlocked)
 		active_tool_id = GameManager.equipped_tool
 
+	if LanManager != null:
+		LanManager.peer_list_changed.connect(_refresh_lan_hud)
+		LanManager.match_state_changed.connect(_on_lan_match_state_changed)
+		LanManager.match_finished.connect(_on_lan_match_finished)
+		LanManager.time_sync_updated.connect(_on_lan_time_sync_updated)
+
 	equip_tool(active_tool_id)
 	_update_hud()
+	_refresh_lan_hud()
 
 
 func _exit_tree() -> void:
@@ -170,9 +186,20 @@ func _bind_hud() -> void:
 	if _shop_menu != null and _shop_menu.has_method("setup"):
 		_shop_menu.call("setup", tool_catalog)
 
+	_lan_menu = hud.get_node_or_null("LanMenu") as Control
+	_lan_button = hud.get_node_or_null("LanButton") as Button
+	if _lan_button != null:
+		_lan_button.pressed.connect(_toggle_lan_menu)
+	_match_timer_label = hud.get_node_or_null("MatchTimerLabel") as Label
+	_sync_status_label = hud.get_node_or_null("SyncStatusLabel") as Label
+	_live_board_panel = hud.get_node_or_null("LiveLeaderboardPanel") as Control
+	if _live_board_panel != null:
+		_live_board_list = _live_board_panel.find_child("LeaderboardText", true, false) as Label
+
 	_game_over_panel = hud.get_node_or_null("GameOverPanel") as Control
 	if _game_over_panel != null:
 		_game_over_panel.visible = false
+		_game_over_title_label = _game_over_panel.find_child("TitleLabel", true, false) as Label
 		_game_over_score_label = _game_over_panel.find_child("FinalScoreLabel", true, false) as Label
 		var restart_btn := _game_over_panel.find_child("RestartButton", true, false) as Button
 		if restart_btn != null:
@@ -237,6 +264,8 @@ func equip_tool(tool_id: String) -> void:
 		cap.height = td.hitbox_height
 
 	_refresh_toolbar_buttons()
+	if LanManager != null and LanManager.is_lan_active():
+		LanManager.report_local_stats(score, player_hp, active_tool_id)
 	tool_changed.emit(tool_id)
 
 
@@ -267,6 +296,15 @@ func _toggle_shop(force_open: bool = false) -> void:
 			_shop_menu.call("open_shop")
 
 
+func _toggle_lan_menu() -> void:
+	if _lan_menu == null:
+		return
+	if _lan_menu.visible:
+		_lan_menu.call("close_menu")
+	else:
+		_lan_menu.call("open_menu")
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_has_mouse_aim = true
@@ -279,6 +317,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB:
 				if not _is_game_over:
 					_toggle_shop()
+				return
+			KEY_L:
+				_toggle_lan_menu()
 				return
 			KEY_1:
 				_try_select_slot(0)
@@ -294,7 +335,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					restart_game()
 					return
 
-	if _is_game_over or (_shop_menu != null and _shop_menu.visible):
+	if _is_game_over or (_shop_menu != null and _shop_menu.visible) or (_lan_menu != null and _lan_menu.visible):
 		return
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -389,6 +430,15 @@ func _process(delta: float) -> void:
 			_shake_strength = lerpf(_shake_strength, 0.0, minf(1.0, delta * 14.0))
 		else:
 			_camera.position = _camera_base_pos
+
+	if LanManager != null and LanManager.is_lan_active():
+		_update_lan_timer_hud()
+		_pose_sync_timer += unscaled_delta
+		if _pose_sync_timer >= 0.05:
+			_pose_sync_timer = 0.0
+			if multiplayer.multiplayer_peer != null:
+				_rpc_sync_tool_pose.rpc(global_transform, active_tool_id)
+		_interpolate_remote_tools(unscaled_delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -499,6 +549,11 @@ func _try_hit_nut(body: Node3D) -> void:
 		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos, fling_impulse)
 		if not bool(result.get("hit", false)):
 			return
+		var spawner := get_parent()
+		if spawner != null and spawner.has_method("broadcast_fruit_outcome"):
+			var is_flung := bool(result.get("flung", false))
+			var is_shattered := bool(result.get("shattered", false))
+			spawner.call("broadcast_fruit_outcome", fruit.fruit_id, fruit.hp, is_shattered, hit_pos, is_flung, fruit.linear_velocity)
 		_handle_fruit_result(result, hit_pos, false)
 		return
 
@@ -572,6 +627,8 @@ func _award_points(pts: int) -> void:
 	if GameManager != null:
 		GameManager.add_points(pts)
 		GameManager.update_best_score(score)
+	if LanManager != null and LanManager.is_lan_active():
+		LanManager.report_local_stats(score, player_hp, active_tool_id)
 	score_changed.emit(score)
 
 
@@ -605,6 +662,8 @@ func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
 	_flash_alpha = 0.48
 	_shake_strength = 0.16
 	health_changed.emit(player_hp, max_hp)
+	if LanManager != null and LanManager.is_lan_active():
+		LanManager.report_local_stats(score, player_hp, active_tool_id)
 	_spawn_popup(world_pos, "-%d HP! SPICY!" % amount, Color(1.0, 0.22, 0.18))
 	_update_hud()
 
@@ -621,8 +680,12 @@ func _trigger_game_over() -> void:
 		spawner.call("set_spawning_paused", true)
 	if _game_over_panel != null:
 		_game_over_panel.visible = true
+	if _game_over_title_label != null:
+		_game_over_title_label.text = "CHILLI OVERLOAD!"
 	if _game_over_score_label != null:
 		_game_over_score_label.text = "Final Score: %d" % score
+	if LanManager != null and not LanManager.is_lan_active():
+		LanManager.record_leaderboard_score(LanManager.local_player_name, score, active_tool_id, "Solo")
 
 
 func restart_game() -> void:
@@ -649,7 +712,12 @@ func restart_game() -> void:
 
 	score_changed.emit(score)
 	health_changed.emit(player_hp, max_hp)
+	if LanManager != null and LanManager.is_lan_active():
+		LanManager.report_local_stats(score, player_hp, active_tool_id)
+		if LanManager.is_lan_host():
+			LanManager.start_lan_match(LanManager.match_duration_sec)
 	_update_hud()
+	_refresh_lan_hud()
 
 
 func _spawn_popup(world_pos: Vector3, text: String, color: Color) -> void:
@@ -689,3 +757,149 @@ func _update_hud() -> void:
 	if _combo_label != null:
 		_combo_label.visible = combo >= 2
 		_combo_label.text = "Combo x%d!" % mini(combo, 5)
+
+
+func _on_lan_match_state_changed(is_active: bool, _remaining_sec: float) -> void:
+	if is_active:
+		_is_game_over = false
+		score = 0
+		player_hp = max_hp
+		combo = 0
+		if _game_over_panel != null:
+			_game_over_panel.visible = false
+		_update_hud()
+	_refresh_lan_hud()
+
+
+func _on_lan_match_finished(standings: Array[Dictionary]) -> void:
+	_is_game_over = true
+	_is_attack_held = false
+	_end_masala_fever()
+	if _game_over_panel != null:
+		_game_over_panel.visible = true
+	if _game_over_title_label != null:
+		_game_over_title_label.text = "LAN MATCH COMPLETE!"
+	if _game_over_score_label != null:
+		var lines: Array[String] = []
+		for i in range(mini(standings.size(), 4)):
+			var s := standings[i]
+			lines.append("#%d %s — %d pts" % [i + 1, str(s.get("name", "Player")), int(s.get("score", 0))])
+		_game_over_score_label.text = "\n".join(lines) if not lines.is_empty() else "Final Score: %d" % score
+	_refresh_lan_hud()
+
+
+func _on_lan_time_sync_updated(_ping_ms: int, _offset_ms: float) -> void:
+	_update_lan_timer_hud()
+
+
+func _update_lan_timer_hud() -> void:
+	if LanManager == null:
+		return
+	var active := LanManager.is_lan_active()
+	if _match_timer_label != null:
+		_match_timer_label.visible = active and LanManager.lan_match_active
+		var rem := int(ceilf(LanManager.get_match_remaining_sec()))
+		var mins := rem / 60
+		var secs := rem % 60
+		_match_timer_label.text = "TIME %02d:%02d" % [mins, secs]
+	if _sync_status_label != null:
+		_sync_status_label.visible = active
+		if LanManager.is_lan_host():
+			_sync_status_label.text = "LAN HOST | %d players" % LanManager.players.size()
+		else:
+			_sync_status_label.text = "Ping: %d ms | Offset: %+.0f ms" % [LanManager.ping_ms, LanManager.clock_offset_ms]
+
+
+func _refresh_lan_hud() -> void:
+	if LanManager == null:
+		return
+	var active := LanManager.is_lan_active()
+	_update_lan_timer_hud()
+	if _live_board_panel != null:
+		_live_board_panel.visible = active
+	if _live_board_list != null and active:
+		var standings := LanManager.get_sorted_match_standings()
+		var lines: Array[String] = []
+		for i in range(standings.size()):
+			var p := standings[i]
+			lines.append("#%d %s: %d (%dms)" % [i + 1, str(p.get("name", "Player")), int(p.get("score", 0)), int(p.get("ping_ms", 0))])
+		_live_board_list.text = "\n".join(lines)
+
+	if not active:
+		for pid in _remote_tools.keys():
+			var entry: Dictionary = _remote_tools[pid]
+			var node := entry.get("root") as Node3D
+			if is_instance_valid(node):
+				node.queue_free()
+		_remote_tools.clear()
+	else:
+		for pid in _remote_tools.keys():
+			if not LanManager.players.has(pid):
+				var entry: Dictionary = _remote_tools[pid]
+				var node := entry.get("root") as Node3D
+				if is_instance_valid(node):
+					node.queue_free()
+				_remote_tools.erase(pid)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _rpc_sync_tool_pose(xform: Transform3D, tool_id: String) -> void:
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 0 or sender_id == multiplayer.get_unique_id():
+		return
+	var entry := _ensure_remote_tool(sender_id)
+	entry["target_xf"] = xform
+	var visuals: Dictionary = entry["visuals"]
+	for tid in visuals.keys():
+		var v := visuals[tid] as Node3D
+		if is_instance_valid(v):
+			v.visible = (tid == tool_id)
+	var lbl := entry.get("label") as Label3D
+	if is_instance_valid(lbl) and LanManager != null and LanManager.players.has(sender_id):
+		lbl.text = str(LanManager.players[sender_id].get("name", "Player_%d" % sender_id))
+
+
+func _ensure_remote_tool(peer_id: int) -> Dictionary:
+	if _remote_tools.has(peer_id):
+		return _remote_tools[peer_id]
+	var container := Node3D.new()
+	container.name = "RemoteTool_%d" % peer_id
+	var parent_node := get_parent() if get_parent() != null else self
+	parent_node.add_child(container)
+
+	var visuals := {}
+	for td in tool_catalog:
+		if td == null or td.visual_scene == null:
+			continue
+		var inst := td.visual_scene.instantiate() as Node3D
+		if inst != null:
+			inst.visible = (td.tool_id == "iron_rod")
+			container.add_child(inst)
+			visuals[td.tool_id] = inst
+
+	var lbl := Label3D.new()
+	lbl.text = "Player_%d" % peer_id
+	lbl.position = Vector3(0.0, 2.3, -0.9)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.pixel_size = 0.008
+	lbl.modulate = Color(0.4, 0.85, 1.0)
+	container.add_child(lbl)
+
+	var entry := {
+		"root": container,
+		"visuals": visuals,
+		"label": lbl,
+		"target_xf": global_transform,
+	}
+	_remote_tools[peer_id] = entry
+	return entry
+
+
+func _interpolate_remote_tools(delta: float) -> void:
+	var t := minf(1.0, delta * 18.0)
+	for pid in _remote_tools.keys():
+		var entry: Dictionary = _remote_tools[pid]
+		var root_node := entry.get("root") as Node3D
+		if is_instance_valid(root_node):
+			var target_xf: Transform3D = entry.get("target_xf", root_node.global_transform)
+			root_node.global_transform = root_node.global_transform.interpolate_with(target_xf, t)
