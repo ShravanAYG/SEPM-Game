@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://iqjudca65i3t"
 path.s3tc="res://.godot/imported/material4_baseColor.jpeg-271f0243078824372bca05bf9448ed1a.s3tc.ctex"
+path.etc2="res://.godot/imported/material4_baseColor.jpeg-271f0243078824372bca05bf9448ed1a.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://red_chilli__-_3d_scan_-__agisoftnaturechallenge/textures/material4_baseColor.jpeg"
-dest_files=["res://.godot/imported/material4_baseColor.jpeg-271f0243078824372bca05bf9448ed1a.s3tc.ctex"]
+dest_files=["res://.godot/imported/material4_baseColor.jpeg-271f0243078824372bca05bf9448ed1a.s3tc.ctex", "res://.godot/imported/material4_baseColor.jpeg-271f0243078824372bca05bf9448ed1a.etc2.ctex"]
 
 [params]
 

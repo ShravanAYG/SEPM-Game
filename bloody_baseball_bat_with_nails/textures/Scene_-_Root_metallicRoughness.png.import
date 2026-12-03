@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4lwdacnsch0h"
 path.s3tc="res://.godot/imported/Scene_-_Root_metallicRoughness.png-bd311d9f95e17b9694d5dda3200cdd8e.s3tc.ctex"
+path.etc2="res://.godot/imported/Scene_-_Root_metallicRoughness.png-bd311d9f95e17b9694d5dda3200cdd8e.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://bloody_baseball_bat_with_nails/textures/Scene_-_Root_metallicRoughness.png"
-dest_files=["res://.godot/imported/Scene_-_Root_metallicRoughness.png-bd311d9f95e17b9694d5dda3200cdd8e.s3tc.ctex"]
+dest_files=["res://.godot/imported/Scene_-_Root_metallicRoughness.png-bd311d9f95e17b9694d5dda3200cdd8e.s3tc.ctex", "res://.godot/imported/Scene_-_Root_metallicRoughness.png-bd311d9f95e17b9694d5dda3200cdd8e.etc2.ctex"]
 
 [params]
 

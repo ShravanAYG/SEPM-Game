@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://73hvscg5ytam"
 path.s3tc="res://.godot/imported/Mallet_normal.png-be17db10e4ea3b3415ce8ebdfaa650d1.s3tc.ctex"
+path.etc2="res://.godot/imported/Mallet_normal.png-be17db10e4ea3b3415ce8ebdfaa650d1.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/Mallet_normal.png"
-dest_files=["res://.godot/imported/Mallet_normal.png-be17db10e4ea3b3415ce8ebdfaa650d1.s3tc.ctex"]
+dest_files=["res://.godot/imported/Mallet_normal.png-be17db10e4ea3b3415ce8ebdfaa650d1.s3tc.ctex", "res://.godot/imported/Mallet_normal.png-be17db10e4ea3b3415ce8ebdfaa650d1.etc2.ctex"]
 
 [params]
 

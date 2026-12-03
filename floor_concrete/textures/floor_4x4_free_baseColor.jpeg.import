@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcob5vb02ql6h"
 path.s3tc="res://.godot/imported/floor_4x4_free_baseColor.jpeg-cd376336be781b35560e978b6ae0f400.s3tc.ctex"
+path.etc2="res://.godot/imported/floor_4x4_free_baseColor.jpeg-cd376336be781b35560e978b6ae0f400.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://floor_concrete/textures/floor_4x4_free_baseColor.jpeg"
-dest_files=["res://.godot/imported/floor_4x4_free_baseColor.jpeg-cd376336be781b35560e978b6ae0f400.s3tc.ctex"]
+dest_files=["res://.godot/imported/floor_4x4_free_baseColor.jpeg-cd376336be781b35560e978b6ae0f400.s3tc.ctex", "res://.godot/imported/floor_4x4_free_baseColor.jpeg-cd376336be781b35560e978b6ae0f400.etc2.ctex"]
 
 [params]
 

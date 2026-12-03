@@ -2,10 +2,15 @@ extends Node
 
 const SAMPLE_RATE := 22050
 const POOL_SIZE := 8
+const MUSIC_PATH := "res://resources/WhatsApp Audio 2026-12-04 at 12.14.02 AM.mp3"
 
-var muted: bool = false
+var muted: bool = false:
+	set(value):
+		muted = value
+		_apply_mute_state()
 
 var _players: Array[AudioStreamPlayer] = []
+var _music_player: AudioStreamPlayer
 var _next_player: int = 0
 var _streams: Dictionary = {}
 
@@ -29,14 +34,53 @@ func _ready() -> void:
 	_streams["sizzle"] = _build_tone_sweep(900.0, 400.0, 0.16, 0.22, 0.9)
 	_streams["thud_sticky"] = _build_tone_sweep(110.0, 55.0, 0.08, 0.28, 0.2)
 	_streams["clang_brass"] = _build_chord([740.0, 1110.0, 1480.0], 0.28, 0.28)
+	_start_background_music()
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_music_player):
+		_music_player.stop()
+		_music_player.stream = null
+		if _music_player.get_parent() == self:
+			remove_child(_music_player)
+		_music_player.free()
+		_music_player = null
 	for player in _players:
 		if is_instance_valid(player):
 			player.stop()
 			player.stream = null
 	_streams.clear()
+
+
+func _start_background_music() -> void:
+	var music_stream: AudioStream = null
+	if ResourceLoader.exists(MUSIC_PATH):
+		music_stream = load(MUSIC_PATH) as AudioStream
+	if music_stream == null:
+		return
+	if music_stream is AudioStreamMP3:
+		(music_stream as AudioStreamMP3).loop = true
+
+	_music_player = AudioStreamPlayer.new()
+	_music_player.stream = music_stream
+	_music_player.volume_db = -10.0
+	add_child(_music_player)
+	_music_player.finished.connect(_on_music_finished)
+	_apply_mute_state()
+	_music_player.play()
+
+
+func _on_music_finished() -> void:
+	if is_instance_valid(_music_player) and not muted:
+		_music_player.play()
+
+
+func _apply_mute_state() -> void:
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_mute(master_idx, muted)
+	if is_instance_valid(_music_player):
+		_music_player.stream_paused = muted
 
 
 func play_sfx(sfx_name: String, volume_db: float = 0.0) -> void:

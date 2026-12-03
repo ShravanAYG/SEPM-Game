@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6igpyrdsbyob"
 path.s3tc="res://.godot/imported/material1_baseColor.jpeg-3bed24c5600c51ba2aa695cae2bfb6dc.s3tc.ctex"
+path.etc2="res://.godot/imported/material1_baseColor.jpeg-3bed24c5600c51ba2aa695cae2bfb6dc.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://coconut/textures/material1_baseColor.jpeg"
-dest_files=["res://.godot/imported/material1_baseColor.jpeg-3bed24c5600c51ba2aa695cae2bfb6dc.s3tc.ctex"]
+dest_files=["res://.godot/imported/material1_baseColor.jpeg-3bed24c5600c51ba2aa695cae2bfb6dc.s3tc.ctex", "res://.godot/imported/material1_baseColor.jpeg-3bed24c5600c51ba2aa695cae2bfb6dc.etc2.ctex"]
 
 [params]
 

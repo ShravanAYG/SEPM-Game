@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d28wic8e4av1e"
 path.s3tc="res://.godot/imported/peanut_baseColor.jpeg-51c0845d6d5fe08333b756e2af76c793.s3tc.ctex"
+path.etc2="res://.godot/imported/peanut_baseColor.jpeg-51c0845d6d5fe08333b756e2af76c793.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://peanut/textures/peanut_baseColor.jpeg"
-dest_files=["res://.godot/imported/peanut_baseColor.jpeg-51c0845d6d5fe08333b756e2af76c793.s3tc.ctex"]
+dest_files=["res://.godot/imported/peanut_baseColor.jpeg-51c0845d6d5fe08333b756e2af76c793.s3tc.ctex", "res://.godot/imported/peanut_baseColor.jpeg-51c0845d6d5fe08333b756e2af76c793.etc2.ctex"]
 
 [params]
 
