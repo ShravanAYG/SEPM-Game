@@ -6,13 +6,16 @@ extends RigidBody3D
 var hp: int = 1
 var _consumed: bool = false
 var _last_hit_swing_id: int = -1
+var _last_flung_swing_id: int = -1
 var _visual_root: Node3D
 var _collision_shape: CollisionShape3D
 var _age: float = 0.0
-var _max_lifetime: float = 14.0
+var _max_lifetime: float = 16.0
 
 
 func _ready() -> void:
+	contact_monitor = true
+	max_contacts_reported = 6
 	_ensure_nodes()
 	if data != null:
 		configure(data)
@@ -45,10 +48,13 @@ func configure(p_data: DryFruitData) -> void:
 		return
 	_ensure_nodes()
 
+	contact_monitor = true
+	max_contacts_reported = 6
 	hp = maxi(data.max_hp, 1)
 	mass = maxf(data.mass, 0.01)
 	_consumed = false
 	_last_hit_swing_id = -1
+	_last_flung_swing_id = -1
 
 	var mat := PhysicsMaterial.new()
 	mat.bounce = data.bounce
@@ -97,17 +103,62 @@ func _disable_nested_physics(node: Node) -> void:
 		_disable_nested_physics(child)
 
 
+func _floor_contact_height() -> float:
+	if data == null:
+		return 0.35
+	if data.collider_is_sphere:
+		return data.collider_radius
+	if absf(data.collider_rotation_deg.z) > 45.0 or absf(data.collider_rotation_deg.x) > 45.0:
+		return data.collider_radius
+	return data.collider_height * 0.5
+
+
+func is_on_floor_for_smash() -> bool:
+	for body in get_colliding_bodies():
+		if body is RigidBody3D and (body as RigidBody3D).freeze:
+			return true
+		if body is StaticBody3D:
+			return true
+	# Also allow tiny hops very close to the floor plane (y = -2.82)
+	return global_position.y <= -2.82 + _floor_contact_height() + 0.16
+
+
 func can_be_hit_by_swing(swing_id: int) -> bool:
-	return not _consumed and not freeze and swing_id != _last_hit_swing_id
+	return not _consumed and not freeze and swing_id != _last_hit_swing_id and swing_id != _last_flung_swing_id
 
 
-func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos: Vector3) -> Dictionary:
+func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos: Vector3, fling_impulse: Vector3 = Vector3.ZERO) -> Dictionary:
 	if not can_be_hit_by_swing(swing_id) or data == null:
 		return {"hit": false}
 
-	_last_hit_swing_id = swing_id
 	var plume_pos := hit_world_pos if hit_world_pos != Vector3.ZERO else global_position
 	var parent_node := get_parent() if get_parent() != null else get_tree().current_scene
+
+	# Only smash/score/damage when the nut is on the floor; otherwise fling it!
+	if not is_on_floor_for_smash():
+		_last_flung_swing_id = swing_id
+		var launch := fling_impulse if fling_impulse != Vector3.ZERO else Vector3(
+			randf_range(-2.5, 2.5),
+			randf_range(4.5, 7.0),
+			randf_range(-2.5, 2.5)
+		)
+		linear_velocity = launch
+		angular_velocity = Vector3(
+			randf_range(-14.0, 14.0),
+			randf_range(-14.0, 14.0),
+			randf_range(-14.0, 14.0)
+		)
+		return {
+			"hit": true,
+			"flung": true,
+			"hazard": false,
+			"points": 0,
+			"shattered": false,
+			"fruit_name": data.fruit_name,
+			"world_pos": global_position,
+		}
+
+	_last_hit_swing_id = swing_id
 
 	if data.is_hazard:
 		_consumed = true
@@ -116,6 +167,7 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 		queue_free()
 		return {
 			"hit": true,
+			"flung": false,
 			"hazard": true,
 			"hazard_damage": data.hazard_damage,
 			"points": 0,
@@ -132,6 +184,7 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 		queue_free()
 		return {
 			"hit": true,
+			"flung": false,
 			"hazard": false,
 			"points": data.points_reward,
 			"shattered": true,
@@ -140,7 +193,7 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 			"world_pos": global_position,
 		}
 
-	# Non-lethal crack: small plume of the nut's color + physical knockback + squash pulse
+	# Non-lethal crack on floor: small plume of the nut's color + physical knockback + squash pulse
 	HitPlume.spawn(parent_node, plume_pos, data.plume_color, 0.85, 16)
 	apply_central_impulse(impulse)
 	apply_torque_impulse(Vector3(
@@ -152,6 +205,7 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 
 	return {
 		"hit": true,
+		"flung": false,
 		"hazard": false,
 		"points": 0,
 		"shattered": false,

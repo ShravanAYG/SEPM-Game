@@ -73,16 +73,16 @@ func _pick_weighted_fruit() -> DryFruitData:
 func _pick_spawn_position() -> Vector3:
 	var zone := randi() % 5
 	match zone:
-		0: # Camera-left
-			return Vector3(randf_range(6.0, 7.6), randf_range(1.2, 3.2), randf_range(-2.2, 1.0))
-		1: # Camera-right
-			return Vector3(randf_range(-3.2, -1.8), randf_range(0.8, 2.8), randf_range(0.5, 3.2))
-		2: # Top-left
-			return Vector3(randf_range(4.2, 6.2), randf_range(3.5, 4.8), randf_range(-1.8, 1.2))
-		3: # Top-right
-			return Vector3(randf_range(-2.2, -0.5), randf_range(3.2, 4.5), randf_range(0.2, 2.8))
-		_: # Overhead back
-			return Vector3(randf_range(0.5, 4.5), randf_range(3.8, 5.2), randf_range(2.2, 4.0))
+		0: # Left perimeter
+			return Vector3(randf_range(-1.5, 0.5), randf_range(0.5, 2.2), randf_range(-4.5, -2.8))
+		1: # Right perimeter
+			return Vector3(randf_range(1.0, 3.5), randf_range(0.5, 2.2), randf_range(3.2, 5.0))
+		2: # Far front-left
+			return Vector3(randf_range(4.2, 6.0), randf_range(1.2, 3.0), randf_range(-3.2, -0.8))
+		3: # Far front-right
+			return Vector3(randf_range(4.2, 6.0), randf_range(1.2, 3.0), randf_range(0.5, 3.0))
+		_: # Overhead high drop
+			return Vector3(randf_range(0.2, 3.2), randf_range(2.8, 4.2), randf_range(-1.5, 1.5))
 
 
 func _spawn_fruit() -> void:
@@ -102,9 +102,9 @@ func _spawn_fruit() -> void:
 
 	var start_pos := _pick_spawn_position()
 	var target_pos := Vector3(
-		randf_range(-0.6, 4.0),
-		randf_range(-2.1, -0.3),
-		randf_range(-1.2, 1.8)
+		randf_range(-0.6, 3.4),
+		-2.4,
+		randf_range(-1.8, 1.8)
 	)
 	var flight_t := randf_range(flight_time_min, flight_time_max)
 

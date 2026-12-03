@@ -112,7 +112,7 @@ transform = Transform3D(1, 0, 0, 0, -4.3711385e-08, -0.99999994, 0, 0.99999994, 
 shape = SubResource("CapsuleShape3D_hitbox")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=797687004]
-transform = Transform3D(-0.7763511, -0.19653068, -0.5988779, -0.4176061, 0.8720594, 0.25518137, 0.47210616, 0.4482054, -0.7590967, -0.14131594, 2.075935, -5.8062887)
+transform = Transform3D(0.5447447, 0.510172, -0.6655658, 0, 0.7936611, 0.6083601, 0.8386019, -0.331401, 0.4323427, -4.8, 2.98, 4.13)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=141223344]
 environment = SubResource("Environment_main")
@@ -194,7 +194,7 @@ theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.92)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 17
-text = "Mouse & Left-Click to Smash! [1/2/3] Tools — Avoid Red Chillies!"
+text = "Smash nuts on the floor! Mid-air hits fling them — [1/2/3] Tools — Avoid Red Chillies!"
 
 [node name="ToolBar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 7

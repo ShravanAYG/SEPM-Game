@@ -53,9 +53,9 @@ const TOOLS := {
 @export var hold_duration: float = 0.08
 @export var return_duration: float = 0.22
 @export var follow_speed: float = 22.0
-@export var strike_plane_origin: Vector3 = Vector3(0.0, -1.5, 1.0)
-@export var arena_bounds_min: Vector3 = Vector3(-3.0, -2.35, -6.0)
-@export var arena_bounds_max: Vector3 = Vector3(9.5, 5.5, 4.5)
+@export var strike_plane_origin: Vector3 = Vector3(0.0, -2.35, 1.0)
+@export var arena_bounds_min: Vector3 = Vector3(-3.0, -2.55, -4.5)
+@export var arena_bounds_max: Vector3 = Vector3(6.5, -2.15, 4.0)
 @export var max_hp: int = 100
 @export var combo_window: float = 1.6
 @export var camera_path: NodePath = NodePath("../Camera3D")
@@ -298,7 +298,7 @@ func _update_aim_target() -> void:
 	var cam := _camera if is_instance_valid(_camera) else get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var strike_plane := Plane(cam.global_transform.basis.z.normalized(), strike_plane_origin)
+	var strike_plane := Plane(Vector3.UP, strike_plane_origin.y)
 	var ray_origin := cam.project_ray_origin(_mouse_position)
 	var ray_dir := cam.project_ray_normal(_mouse_position)
 	var hit = strike_plane.intersects_ray(ray_origin, ray_dir)
@@ -338,13 +338,25 @@ func _try_hit_nut(body: Node3D) -> void:
 		0.45
 	) * impulse_power
 
+	var swing_fwd := (_base_basis * Vector3.FORWARD).normalized()
+	var fling_impulse := (swing_fwd * randf_range(4.5, 7.0) + Vector3(
+		randf_range(-1.8, 1.8),
+		randf_range(5.0, 7.5),
+		randf_range(-1.8, 1.8)
+	)) * (0.75 + impulse_power * 0.65)
+
 	if body is DryFruit:
 		var fruit := body as DryFruit
 		if not fruit.can_be_hit_by_swing(_swing_id):
 			return
 		var hit_pos := fruit.global_position
-		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos)
+		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos, fling_impulse)
 		if not bool(result.get("hit", false)):
+			return
+
+		if bool(result.get("flung", false)):
+			_shake_strength = maxf(_shake_strength, 0.025)
+			_spawn_popup(hit_pos, "FLUNG!", Color(0.68, 0.9, 1.0))
 			return
 
 		if bool(result.get("hazard", false)):
