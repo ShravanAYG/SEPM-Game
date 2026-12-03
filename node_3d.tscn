@@ -23,6 +23,23 @@ height = 2.65
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_peanut"]
 bounce = 0.45
 
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.28, 0.52, 0.84, 1)
+sky_horizon_color = Color(0.76, 0.84, 0.92, 1)
+ground_bottom_color = Color(0.58, 0.64, 0.7, 1)
+ground_horizon_color = Color(0.76, 0.84, 0.92, 1)
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_env")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.75
+ambient_light_energy = 0.6
+tonemap_mode = 2
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ck1b4"]
 radius = 15.212891
 height = 72.37558
@@ -93,10 +110,22 @@ shape = SubResource("CapsuleShape3D_hitbox")
 [node name="Camera3D" type="Camera3D" parent="." unique_id=797687004]
 transform = Transform3D(-0.7763511, -0.19653068, -0.5988779, -0.4176061, 0.8720594, 0.25518137, 0.47210616, 0.4482054, -0.7590967, -0.14131594, 2.075935, -5.8062887)
 
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=141223344]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=141223345]
+transform = Transform3D(-0.898, -0.3618, 0.2506, 0, 0.5694, 0.8221, -0.4401, 0.7382, -0.5113, 4, 9, -4)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 1.4
+shadow_enabled = true
+shadow_blur = 1.5
+
 [node name="AreaLight3D" type="AreaLight3D" parent="." unique_id=568754519]
 transform = Transform3D(0.982511, 0.18620475, 0, -0.18620475, 0.982511, 0, 0, 0, 1, -2.501438, 8.560251, 0)
-light_energy = 9.148
-light_indirect_energy = 5.296
+light_energy = 4.5
+light_indirect_energy = 1.5
+area_size = Vector2(3.5, 3.5)
+area_range = 24.0
 
 [node name="peanut" parent="." unique_id=1727928998 instance=ExtResource("3_a0tk4")]
 transform = Transform3D(0.016964342, 0, 0, 0, 0.015890472, 0, 0, 0, 0.014621262, 0, 0, 1.0046825)
@@ -123,10 +152,10 @@ text = "Score: 0"
 [node name="HintLabel" type="Label" parent="HUD" unique_id=881122336]
 offset_left = 24.0
 offset_top = 74.0
-offset_right = 340.0
+offset_right = 420.0
 offset_bottom = 104.0
 theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.9)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 18
-text = "Press SPACE to smash!"
+text = "Move Mouse & Left-Click to Smash!"
