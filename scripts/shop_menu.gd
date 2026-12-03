@@ -5,6 +5,9 @@ var _balance_label: Label
 var _best_label: Label
 var _cards_container: VBoxContainer
 var _close_button: Button
+var _reset_button: Button
+var _confirm_reset: bool = false
+var _confirm_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -15,15 +18,27 @@ func _ready() -> void:
 	_best_label = find_child("BestLabel", true, false) as Label
 	_cards_container = find_child("ToolsList", true, false) as VBoxContainer
 	_close_button = find_child("CloseButton", true, false) as Button
+	_reset_button = find_child("ResetSaveButton", true, false) as Button
 	if _close_button != null:
 		_close_button.pressed.connect(close_shop)
+	if _reset_button != null:
+		_reset_button.pressed.connect(_on_reset_pressed)
 
 	if GameManager != null:
 		GameManager.balance_changed.connect(_on_economy_changed)
+		GameManager.best_score_changed.connect(_on_economy_changed)
 		GameManager.tool_unlocked.connect(_on_tool_changed)
 		GameManager.equipped_tool_changed.connect(_on_tool_changed)
+		GameManager.save_reset.connect(_on_save_reset)
 
 	_rebuild_cards()
+
+
+func _process(delta: float) -> void:
+	if _confirm_reset:
+		_confirm_timer -= delta
+		if _confirm_timer <= 0.0:
+			_clear_reset_confirm()
 
 
 func setup(tools: Array[ToolData]) -> void:
@@ -33,12 +48,16 @@ func setup(tools: Array[ToolData]) -> void:
 
 
 func open_shop() -> void:
+	_clear_reset_confirm()
 	visible = true
 	get_tree().paused = true
+	if SoundFX != null:
+		SoundFX.set_saw_hum(false)
 	_rebuild_cards()
 
 
 func close_shop() -> void:
+	_clear_reset_confirm()
 	visible = false
 	get_tree().paused = false
 
@@ -60,6 +79,34 @@ func _on_economy_changed(_val: int) -> void:
 func _on_tool_changed(_id: String) -> void:
 	if visible:
 		_rebuild_cards()
+
+
+func _on_save_reset() -> void:
+	_clear_reset_confirm()
+	if visible:
+		_rebuild_cards()
+
+
+func _clear_reset_confirm() -> void:
+	_confirm_reset = false
+	_confirm_timer = 0.0
+	if _reset_button != null:
+		_reset_button.text = "Reset Save"
+
+
+func _on_reset_pressed() -> void:
+	if not _confirm_reset:
+		_confirm_reset = true
+		_confirm_timer = 3.0
+		if _reset_button != null:
+			_reset_button.text = "Confirm Reset?"
+		return
+	_clear_reset_confirm()
+	if GameManager != null:
+		GameManager.reset_save()
+	if SoundFX != null:
+		SoundFX.play_equip()
+	_rebuild_cards()
 
 
 func _rebuild_cards() -> void:
@@ -146,12 +193,14 @@ func _create_tool_card(td: ToolData) -> PanelContainer:
 
 
 func _on_redeem_pressed(tool_id: String, cost: int) -> void:
-	if GameManager != null:
-		GameManager.redeem_tool(tool_id, cost)
+	if GameManager != null and GameManager.redeem_tool(tool_id, cost):
+		if SoundFX != null:
+			SoundFX.play_redeem()
 	_rebuild_cards()
 
 
 func _on_equip_pressed(tool_id: String) -> void:
-	if GameManager != null:
-		GameManager.equip_tool(tool_id)
+	if GameManager != null and GameManager.equip_tool(tool_id):
+		if SoundFX != null:
+			SoundFX.play_equip()
 	_rebuild_cards()

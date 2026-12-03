@@ -4,6 +4,7 @@ signal balance_changed(new_balance: int)
 signal best_score_changed(new_best: int)
 signal tool_unlocked(tool_id: String)
 signal equipped_tool_changed(tool_id: String)
+signal save_reset
 
 const DEFAULT_SAVE_PATH := "user://save.cfg"
 const STARTER_TOOL := "iron_rod"
@@ -109,3 +110,4 @@ func reset_save() -> void:
 	balance_changed.emit(points_balance)
 	best_score_changed.emit(best_score)
 	equipped_tool_changed.emit(equipped_tool)
+	save_reset.emit()

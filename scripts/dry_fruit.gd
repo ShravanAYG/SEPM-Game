@@ -2,12 +2,19 @@ class_name DryFruit
 extends RigidBody3D
 
 const KERNEL_PROJECTILE_SCENE: PackedScene = preload("res://scenes/kernel_projectile.tscn")
+const HitPlumeFx = preload("res://scripts/hit_plume.gd")
+const CrackParticlesFx = preload("res://scripts/crack_particles.gd")
+const ShockwaveRingFx = preload("res://scripts/shockwave_ring.gd")
 const MAX_CHAIN_DEPTH: int = 3
+
+static var _crack_tex_light: ImageTexture
+static var _crack_tex_heavy: ImageTexture
 
 @export var data: DryFruitData
 
 var hp: int = 1
 var _consumed: bool = false
+var _fever_bounce_active: bool = false
 var _last_hit_swing_id: int = -1
 var _last_flung_swing_id: int = -1
 var _visual_root: Node3D
@@ -29,6 +36,9 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age >= _max_lifetime or global_position.y < -12.0:
 		queue_free()
+		return
+	if data != null and data.is_fever_trigger and _visual_root != null:
+		_visual_root.rotate_y(2.4 * delta)
 
 
 func _ensure_nodes() -> void:
@@ -62,7 +72,7 @@ func configure(p_data: DryFruitData) -> void:
 	_crack_overlay_mat = null
 
 	var mat := PhysicsMaterial.new()
-	mat.bounce = data.bounce
+	mat.bounce = maxf(data.bounce, 0.78) if _fever_bounce_active else data.bounce
 	mat.friction = data.friction
 	physics_material_override = mat
 
@@ -136,6 +146,19 @@ func can_be_hit_by_kernel() -> bool:
 	return not _consumed and not freeze
 
 
+func set_fever_bounce(active: bool) -> void:
+	_fever_bounce_active = active
+	if data != null and physics_material_override != null:
+		physics_material_override.bounce = maxf(data.bounce, 0.78) if active else data.bounce
+
+
+func take_damage(amount: int, hit_dir: Vector3 = Vector3.ZERO) -> Dictionary:
+	if _consumed or freeze or data == null:
+		return {"hit": false}
+	var dir := hit_dir.normalized() if hit_dir.length_squared() > 0.0001 else Vector3.UP
+	return _resolve_damage(amount, dir * 0.28, global_position, false, 0)
+
+
 func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos: Vector3, fling_impulse: Vector3 = Vector3.ZERO) -> Dictionary:
 	if not can_be_hit_by_swing(swing_id) or data == null:
 		return {"hit": false}
@@ -180,7 +203,9 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 		_consumed = true
 		if from_kernel:
 			# Indirect Kernel Blast detonates Chilli Bombs cleanly for bonus points
-			HitPlume.spawn(parent_node, plume_pos, Color(1.0, 0.58, 0.16, 0.98), 1.35, 28)
+			HitPlumeFx.spawn(parent_node, plume_pos, Color(1.0, 0.58, 0.16, 0.98), 1.35, 28)
+			CrackParticlesFx.spawn(parent_node, plume_pos, Color(1.0, 0.58, 0.16, 1.0), 1.35, 18, true)
+			ShockwaveRingFx.spawn(parent_node, global_position, Color(1.0, 0.52, 0.14, 1.0), 2.3)
 			queue_free()
 			return {
 				"hit": true,
@@ -188,6 +213,7 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 				"hazard_detonated": true,
 				"points": data.indirect_hazard_bonus,
 				"shattered": true,
+				"kernel_burst": false,
 				"chain_hit": true,
 				"chain_depth": chain_depth,
 				"fever_trigger": false,
@@ -195,7 +221,8 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 				"plume_color": Color(1.0, 0.58, 0.16, 0.98),
 				"world_pos": global_position,
 			}
-		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 24)
+		HitPlumeFx.spawn(parent_node, plume_pos, data.plume_color, 1.15, 24)
+		CrackParticlesFx.spawn(parent_node, plume_pos, data.plume_color, 1.1, 14)
 		apply_central_impulse(impulse)
 		queue_free()
 		return {
@@ -206,6 +233,7 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 			"hazard_damage": data.hazard_damage,
 			"points": 0,
 			"shattered": true,
+			"kernel_burst": false,
 			"chain_hit": false,
 			"fever_trigger": false,
 			"fruit_name": data.fruit_name,
@@ -216,8 +244,13 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 	hp -= maxi(damage, 1)
 	if hp <= 0:
 		_consumed = true
-		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 26)
-		if data.kernel_burst_count > 0 and chain_depth < MAX_CHAIN_DEPTH:
+		var did_burst := data.kernel_burst_count > 0 and chain_depth < MAX_CHAIN_DEPTH
+		HitPlumeFx.spawn(parent_node, plume_pos, data.plume_color, 1.15, 26)
+		CrackParticlesFx.spawn(parent_node, plume_pos, data.plume_color, 1.2 if did_burst else 1.0, 20 if did_burst else 14)
+		if did_burst:
+			var shock_radius := 1.45 + 0.35 * float(data.kernel_burst_count)
+			ShockwaveRingFx.spawn(parent_node, global_position, data.plume_color, shock_radius)
+			_apply_shockwave_push(parent_node, shock_radius)
 			_spawn_kernel_burst(parent_node, chain_depth + 1)
 		queue_free()
 		return {
@@ -227,6 +260,7 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 			"hazard_detonated": false,
 			"points": data.points_reward,
 			"shattered": true,
+			"kernel_burst": did_burst,
 			"chain_hit": from_kernel,
 			"chain_depth": chain_depth,
 			"fever_trigger": data.is_fever_trigger,
@@ -235,9 +269,10 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 			"world_pos": global_position,
 		}
 
-	# Non-lethal crack on floor: update crack visual overlay, emit plume, knockback, and squash pulse
+	# Non-lethal crack on floor: update crack visual overlay, emit plume & shell fragments, knockback, and squash pulse
 	_update_crack_overlay()
-	HitPlume.spawn(parent_node, plume_pos, data.plume_color, 0.85, 16)
+	HitPlumeFx.spawn(parent_node, plume_pos, data.plume_color, 0.85, 16)
+	CrackParticlesFx.spawn(parent_node, plume_pos, data.plume_color, 0.85, 10)
 	apply_central_impulse(impulse)
 	apply_torque_impulse(Vector3(
 		randf_range(-0.08, 0.08),
@@ -253,6 +288,7 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 		"hazard_detonated": false,
 		"points": 0,
 		"shattered": false,
+		"kernel_burst": false,
 		"chain_hit": from_kernel,
 		"chain_depth": chain_depth,
 		"fever_trigger": false,
@@ -262,6 +298,19 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 		"plume_color": data.plume_color,
 		"world_pos": global_position,
 	}
+
+
+func _apply_shockwave_push(parent_node: Node, shock_radius: float) -> void:
+	var my_pos := global_position
+	for child in parent_node.get_children():
+		if child is DryFruit and child != self and not (child as DryFruit)._consumed:
+			var other := child as DryFruit
+			var offset := other.global_position - my_pos
+			var dist := offset.length()
+			if dist > 0.05 and dist <= shock_radius:
+				var falloff := 1.0 - (dist / shock_radius)
+				var push_dir := (offset / dist + Vector3.UP * 0.45).normalized()
+				other.apply_central_impulse(push_dir * (0.24 * falloff))
 
 
 func _spawn_kernel_burst(parent_node: Node, next_chain_depth: int) -> void:
@@ -315,12 +364,65 @@ func _update_crack_overlay() -> void:
 	if _crack_overlay_mat == null:
 		_crack_overlay_mat = StandardMaterial3D.new()
 		_crack_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_crack_overlay_mat.roughness = 0.95
+		_crack_overlay_mat.roughness = 0.92
+		_crack_overlay_mat.uv1_triplanar = true
+		_crack_overlay_mat.uv1_scale = Vector3(1.6, 1.6, 1.6)
 		_apply_overlay_recursive(_visual_root, _crack_overlay_mat)
-	_crack_overlay_mat.albedo_color = Color(0.22, 0.09, 0.04, 0.22 + 0.36 * damage_ratio)
+	var crack_tex := _get_crack_texture(damage_ratio >= 0.55)
+	_crack_overlay_mat.albedo_texture = crack_tex
+	_crack_overlay_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.72 + 0.28 * damage_ratio)
 	_crack_overlay_mat.emission_enabled = true
-	_crack_overlay_mat.emission = Color(0.85, 0.35, 0.08, 1.0)
-	_crack_overlay_mat.emission_energy_multiplier = 0.25 + 0.55 * damage_ratio
+	_crack_overlay_mat.emission_texture = crack_tex
+	_crack_overlay_mat.emission = Color(1.0, 0.45, 0.08, 1.0)
+	_crack_overlay_mat.emission_energy_multiplier = 0.45 + 0.95 * damage_ratio
+
+
+static func _get_crack_texture(heavy: bool) -> ImageTexture:
+	if heavy and _crack_tex_heavy != null:
+		return _crack_tex_heavy
+	if not heavy and _crack_tex_light != null:
+		return _crack_tex_light
+
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4099 if heavy else 1337
+	var branch_count := 11 if heavy else 6
+	for b in range(branch_count):
+		var pos := Vector2(rng.randf_range(20.0, 108.0), rng.randf_range(20.0, 108.0))
+		var angle := rng.randf_range(0.0, TAU)
+		var steps := 36 if heavy else 26
+		for s in range(steps):
+			angle += rng.randf_range(-0.45, 0.45)
+			pos += Vector2(cos(angle), sin(angle)) * 2.2
+			var px := posmod(int(round(pos.x)), size)
+			var py := posmod(int(round(pos.y)), size)
+			_draw_crack_dab(img, px, py, size, 2 if heavy else 1)
+
+	var tex := ImageTexture.create_from_image(img)
+	if heavy:
+		_crack_tex_heavy = tex
+	else:
+		_crack_tex_light = tex
+	return tex
+
+
+static func _draw_crack_dab(img: Image, cx: int, cy: int, size: int, radius: int) -> void:
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var d2 := dx * dx + dy * dy
+			if d2 > radius * radius + 1:
+				continue
+			var x := posmod(cx + dx, size)
+			var y := posmod(cy + dy, size)
+			if d2 == 0:
+				img.set_pixel(x, y, Color(0.95, 0.48, 0.12, 0.95))
+			else:
+				var cur := img.get_pixel(x, y)
+				if cur.a < 0.7:
+					img.set_pixel(x, y, Color(0.12, 0.05, 0.02, 0.88))
 
 
 func _apply_overlay_recursive(node: Node, mat: Material) -> void:
