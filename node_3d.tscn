@@ -142,6 +142,15 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.92, 0.08, 0.06, 0)
 
+[node name="FeverFlash" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.78, 0.16, 0)
+
 [node name="PopupLayer" type="Control" parent="HUD"]
 layout_mode = 3
 anchors_preset = 15
@@ -184,6 +193,23 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 24
 text = "Combo x2!"
+
+[node name="FeverLabel" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 20.0
+offset_right = 200.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.24, 1)
+theme_override_colors/font_outline_color = Color(0.35, 0.14, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+text = "MASALA FEVER! 5.0s"
+horizontal_alignment = 1
 
 [node name="HintLabel" type="Label" parent="HUD" unique_id=881122336]
 offset_left = 24.0

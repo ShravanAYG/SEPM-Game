@@ -18,5 +18,6 @@ collider_radius = 0.26
 collider_height = 1.42
 is_hazard = true
 hazard_damage = 25
+indirect_hazard_bonus = 50
 plume_color = Color(0.9, 0.14, 0.12, 0.95)
 spawn_weight = 1.4

@@ -18,6 +18,12 @@ extends Resource
 @export var collider_height: float = 1.0
 @export var collider_rotation_deg: Vector3 = Vector3.ZERO
 
+@export_group("Kernel Blast & Specials")
+@export var kernel_burst_count: int = 0
+@export var kernel_damage: int = 1
+@export var is_fever_trigger: bool = false
+@export var indirect_hazard_bonus: int = 50
+
 @export_group("Hazard & VFX")
 @export var is_hazard: bool = false
 @export var hazard_damage: int = 25
