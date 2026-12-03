@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DryFruitData" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://peanut/scene.gltf" id="1_model"]
+[ext_resource type="Script" path="res://scripts/dry_fruit_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+fruit_name = "Peanut"
+model_scene = ExtResource("1_model")
+model_scale = Vector3(0.015, 0.015, 0.015)
+model_offset = Vector3(0, 0.023, 0)
+max_hp = 1
+points_reward = 10
+mass = 0.03
+bounce = 0.45
+friction = 0.5
+collider_radius = 0.24
+collider_height = 1.08
+collider_rotation_deg = Vector3(0, 0, 90)
+plume_color = Color(0.84, 0.67, 0.45, 0.95)
+spawn_weight = 3.0

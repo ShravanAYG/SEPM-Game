@@ -1,0 +1,11 @@
+Model Information:
+* title:	Bloody Baseball Bat with Nails
+* source:	https://sketchfab.com/3d-models/bloody-baseball-bat-with-nails-425e6efd8d81408fa63ff2c2962840d1
+* author:	Sviatoslav Semenov (https://sketchfab.com/svyasem)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Bloody Baseball Bat with Nails" (https://sketchfab.com/3d-models/bloody-baseball-bat-with-nails-425e6efd8d81408fa63ff2c2962840d1) by Sviatoslav Semenov (https://sketchfab.com/svyasem) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

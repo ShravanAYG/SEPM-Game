@@ -1,12 +1,47 @@
 extends RigidBody3D
 
 signal score_changed(new_score: int)
+signal health_changed(new_hp: int, max_hp: int)
+signal tool_changed(tool_id: String)
 
 enum SwingState {
 	IDLE,
 	SWINGING_DOWN,
 	HOLDING,
 	RETURNING,
+}
+
+const TOOLS := {
+	"iron_rod": {
+		"name": "Iron Rod",
+		"node_name": "IronRodVisual",
+		"damage": 1,
+		"hitbox_radius": 0.55,
+		"hitbox_height": 2.6,
+		"swing_down": 0.085,
+		"return_dur": 0.16,
+		"impulse": 0.28,
+	},
+	"mallet": {
+		"name": "Mallet",
+		"node_name": "Sketchfab_model",
+		"damage": 3,
+		"hitbox_radius": 0.92,
+		"hitbox_height": 2.65,
+		"swing_down": 0.11,
+		"return_dur": 0.22,
+		"impulse": 0.45,
+	},
+	"bloody_bat": {
+		"name": "Bloody Bat",
+		"node_name": "BloodyBatVisual",
+		"damage": 5,
+		"hitbox_radius": 1.05,
+		"hitbox_height": 2.85,
+		"swing_down": 0.13,
+		"return_dur": 0.25,
+		"impulse": 0.68,
+	},
 }
 
 @export var pivot_world_position: Vector3 = Vector3(-1.45, -2.15, 1.95)
@@ -21,29 +56,49 @@ enum SwingState {
 @export var strike_plane_origin: Vector3 = Vector3(0.0, -1.5, 1.0)
 @export var arena_bounds_min: Vector3 = Vector3(-3.0, -2.35, -6.0)
 @export var arena_bounds_max: Vector3 = Vector3(9.5, 5.5, 4.5)
+@export var max_hp: int = 100
+@export var combo_window: float = 1.6
 @export var camera_path: NodePath = NodePath("../Camera3D")
 @export var score_label_path: NodePath = NodePath("../HUD/ScoreLabel")
 
 var score: int = 0
+var player_hp: int = 100
+var combo: int = 0
+var active_tool_id: String = "mallet"
 
 var _state: SwingState = SwingState.IDLE
 var _state_time: float = 0.0
 var _current_angle_deg: float = -15.0
 var _swing_start_angle_deg: float = -15.0
 var _swing_queued: bool = false
+var _swing_id: int = 0
 var _base_basis: Basis = Basis.IDENTITY
 var _strike_head_offset: Vector3 = Vector3.ZERO
 var _desired_pivot_position: Vector3 = Vector3.ZERO
 var _camera: Camera3D
+var _camera_base_pos: Vector3 = Vector3.ZERO
+var _shake_strength: float = 0.0
 var _hitbox: Area3D
+var _hitbox_shape: CollisionShape3D
 var _score_label: Label
+var _health_label: Label
+var _combo_label: Label
+var _damage_flash: ColorRect
+var _popup_layer: Control
+var _game_over_panel: Control
+var _game_over_score_label: Label
+var _tool_buttons: Dictionary = {}
 var _has_mouse_aim: bool = false
 var _mouse_position: Vector2 = Vector2.ZERO
+var _combo_timer: float = 0.0
+var _is_game_over: bool = false
+var _flash_alpha: float = 0.0
 
 
 func _ready() -> void:
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
+	player_hp = max_hp
 
 	var dir := target_world_position - pivot_world_position
 	dir.y = 0.0
@@ -53,19 +108,76 @@ func _ready() -> void:
 	_hitbox = get_node_or_null("Hitbox")
 	if _hitbox != null:
 		_hitbox.body_entered.connect(_on_hitbox_body_entered)
+		_hitbox_shape = _hitbox.get_node_or_null("CollisionShape3D") as CollisionShape3D
 
-	var hitbox_shape := _hitbox.get_node_or_null("CollisionShape3D") as Node3D if _hitbox != null else null
-	var local_hit_pos: Vector3 = hitbox_shape.position if hitbox_shape != null else Vector3(0.0186, 1.7804, -0.8562)
+	var local_hit_pos: Vector3 = _hitbox_shape.position if _hitbox_shape != null else Vector3(0.0186, 1.7804, -0.8562)
 	var strike_rot := _base_basis * Basis(Vector3.RIGHT, -deg_to_rad(strike_angle_deg))
 	_strike_head_offset = strike_rot * (local_hit_pos - pivot_local_offset)
 	_desired_pivot_position = pivot_world_position
 
 	_camera = get_node_or_null(camera_path) as Camera3D
+	if _camera != null:
+		_camera_base_pos = _camera.position
+
 	_current_angle_deg = ready_angle_deg
 	_apply_angle(_current_angle_deg)
 
-	_score_label = get_node_or_null(score_label_path)
-	_update_score_ui()
+	_bind_hud()
+	equip_tool(active_tool_id)
+	_update_hud()
+
+
+func _bind_hud() -> void:
+	_score_label = get_node_or_null(score_label_path) as Label
+	var hud := get_node_or_null("../HUD")
+	if hud == null:
+		return
+
+	_health_label = hud.get_node_or_null("HealthLabel") as Label
+	_combo_label = hud.get_node_or_null("ComboLabel") as Label
+	_damage_flash = hud.get_node_or_null("DamageFlash") as ColorRect
+	_popup_layer = hud.get_node_or_null("PopupLayer") as Control
+	_game_over_panel = hud.get_node_or_null("GameOverPanel") as Control
+	if _game_over_panel != null:
+		_game_over_panel.visible = false
+		_game_over_score_label = _game_over_panel.find_child("FinalScoreLabel", true, false) as Label
+		var restart_btn := _game_over_panel.find_child("RestartButton", true, false) as Button
+		if restart_btn != null:
+			restart_btn.pressed.connect(restart_game)
+
+	var tool_bar := hud.get_node_or_null("ToolBar")
+	if tool_bar != null:
+		for id in ["iron_rod", "mallet", "bloody_bat"]:
+			var btn := tool_bar.get_node_or_null(id) as Button
+			if btn != null:
+				_tool_buttons[id] = btn
+				btn.pressed.connect(equip_tool.bind(id))
+
+
+func equip_tool(tool_id: String) -> void:
+	if not TOOLS.has(tool_id):
+		return
+	active_tool_id = tool_id
+	var cfg: Dictionary = TOOLS[tool_id]
+
+	for id in TOOLS.keys():
+		var vis := get_node_or_null(TOOLS[id]["node_name"]) as Node3D
+		if vis != null:
+			vis.visible = (id == tool_id)
+
+	swing_down_duration = float(cfg["swing_down"])
+	return_duration = float(cfg["return_dur"])
+
+	if _hitbox_shape != null and _hitbox_shape.shape is CapsuleShape3D:
+		var cap := _hitbox_shape.shape as CapsuleShape3D
+		cap.radius = float(cfg["hitbox_radius"])
+		cap.height = float(cfg["hitbox_height"])
+
+	for id in _tool_buttons.keys():
+		var btn := _tool_buttons[id] as Button
+		btn.button_pressed = (id == tool_id)
+
+	tool_changed.emit(tool_id)
 
 
 func _input(event: InputEvent) -> void:
@@ -75,6 +187,25 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1:
+				equip_tool("iron_rod")
+				return
+			KEY_2:
+				equip_tool("mallet")
+				return
+			KEY_3:
+				equip_tool("bloody_bat")
+				return
+			KEY_R:
+				if _is_game_over:
+					restart_game()
+					return
+
+	if _is_game_over:
+		return
+
 	if event is InputEventMouseButton and event.pressed and not event.is_echo() and event.button_index == MOUSE_BUTTON_LEFT:
 		_has_mouse_aim = true
 		_mouse_position = event.position
@@ -85,6 +216,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func trigger_swing() -> void:
+	if _is_game_over:
+		return
 	if _state == SwingState.IDLE or _state == SwingState.RETURNING:
 		_start_swing_down()
 	else:
@@ -92,14 +225,39 @@ func trigger_swing() -> void:
 
 
 func _start_swing_down() -> void:
+	_swing_id += 1
 	_state = SwingState.SWINGING_DOWN
 	_state_time = 0.0
 	_swing_start_angle_deg = _current_angle_deg
 	_swing_queued = false
 
 
+func _process(delta: float) -> void:
+	if _combo_timer > 0.0:
+		_combo_timer -= delta
+		if _combo_timer <= 0.0:
+			combo = 0
+			_update_hud()
+
+	if _flash_alpha > 0.0 and _damage_flash != null:
+		_flash_alpha = maxf(0.0, _flash_alpha - delta * 1.4)
+		_damage_flash.color = Color(0.92, 0.08, 0.06, _flash_alpha)
+
+	if _camera != null:
+		if _shake_strength > 0.001:
+			_camera.position = _camera_base_pos + Vector3(
+				randf_range(-_shake_strength, _shake_strength),
+				randf_range(-_shake_strength, _shake_strength),
+				0.0
+			)
+			_shake_strength = lerpf(_shake_strength, 0.0, minf(1.0, delta * 14.0))
+		else:
+			_camera.position = _camera_base_pos
+
+
 func _physics_process(delta: float) -> void:
-	_update_aim_target()
+	if not _is_game_over:
+		_update_aim_target()
 	var follow_t := 1.0 - exp(-follow_speed * delta)
 	pivot_world_position = pivot_world_position.lerp(_desired_pivot_position, follow_t)
 
@@ -126,11 +284,11 @@ func _physics_process(delta: float) -> void:
 			_current_angle_deg = lerpf(strike_angle_deg, ready_angle_deg, eased)
 			if t >= 1.0:
 				_state = SwingState.IDLE
-				if _swing_queued:
+				if _swing_queued and not _is_game_over:
 					_start_swing_down()
 
 	_apply_angle(_current_angle_deg)
-	if _state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING:
+	if not _is_game_over and (_state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING):
 		_check_overlapping_nuts()
 
 
@@ -150,14 +308,13 @@ func _update_aim_target() -> void:
 
 
 func _apply_angle(angle_deg: float) -> void:
-	# Rotate around local -X so +Y (handle) swings forward toward -Z (target direction).
 	var swing_rot := Basis(Vector3.RIGHT, -deg_to_rad(angle_deg))
 	var rot := _base_basis * swing_rot
 	global_transform = Transform3D(rot, pivot_world_position - rot * pivot_local_offset)
 
 
 func _on_hitbox_body_entered(body: Node3D) -> void:
-	if _state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING:
+	if not _is_game_over and (_state == SwingState.SWINGING_DOWN or _state == SwingState.HOLDING):
 		_try_hit_nut(body)
 
 
@@ -171,17 +328,142 @@ func _check_overlapping_nuts() -> void:
 func _try_hit_nut(body: Node3D) -> void:
 	if not (body is RigidBody3D) or body == self:
 		return
+
+	var cfg: Dictionary = TOOLS[active_tool_id]
+	var dmg: int = int(cfg["damage"])
+	var impulse_power: float = float(cfg["impulse"])
+	var impulse := Vector3(
+		randf_range(-0.35, 0.35),
+		0.25,
+		0.45
+	) * impulse_power
+
+	if body is DryFruit:
+		var fruit := body as DryFruit
+		if not fruit.can_be_hit_by_swing(_swing_id):
+			return
+		var hit_pos := fruit.global_position
+		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos)
+		if not bool(result.get("hit", false)):
+			return
+
+		if bool(result.get("hazard", false)):
+			var hp_dmg := int(result.get("hazard_damage", 25))
+			_apply_player_damage(hp_dmg, hit_pos)
+			return
+
+		if bool(result.get("shattered", false)):
+			combo += 1
+			_combo_timer = combo_window
+			var mult := mini(combo, 5)
+			var pts := int(result.get("points", 10)) * mult
+			score += pts
+			_shake_strength = maxf(_shake_strength, 0.06)
+			score_changed.emit(score)
+			var label_text := "+%d" % pts if mult <= 1 else "+%d x%d!" % [pts, mult]
+			_spawn_popup(hit_pos, label_text, Color(1.0, 0.92, 0.45))
+		else:
+			_shake_strength = maxf(_shake_strength, 0.03)
+			var hp_left := int(result.get("hp_left", 1))
+			var m_hp := int(result.get("max_hp", 1))
+			_spawn_popup(hit_pos, "CRACK! (%d/%d)" % [hp_left, m_hp], Color(0.95, 0.85, 0.72))
+
+		_update_hud()
+		return
+
+	# Fallback for plain RigidBody3D nuts
 	var nut := body as RigidBody3D
 	if nut.freeze or nut.has_meta("scored"):
 		return
 	nut.set_meta("scored", true)
-	nut.apply_central_impulse(Vector3(randf_range(-0.18, 0.18), 0.14, 0.22))
-	nut.apply_torque_impulse(Vector3(randf_range(-0.02, 0.02), randf_range(-0.02, 0.02), randf_range(-0.02, 0.02)))
-	score += 1
+	HitPlume.spawn(get_parent(), nut.global_position, Color(0.84, 0.67, 0.45, 0.95), 1.0, 18)
+	nut.apply_central_impulse(impulse)
+	score += 10
 	score_changed.emit(score)
-	_update_score_ui()
+	_update_hud()
 
 
-func _update_score_ui() -> void:
+func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
+	player_hp = maxi(0, player_hp - amount)
+	combo = 0
+	_combo_timer = 0.0
+	_flash_alpha = 0.48
+	_shake_strength = 0.16
+	health_changed.emit(player_hp, max_hp)
+	_spawn_popup(world_pos, "-%d HP! SPICY!" % amount, Color(1.0, 0.22, 0.18))
+	_update_hud()
+
+	if player_hp <= 0:
+		_trigger_game_over()
+
+
+func _trigger_game_over() -> void:
+	_is_game_over = true
+	var spawner := get_parent()
+	if spawner != null and spawner.has_method("set_spawning_paused"):
+		spawner.call("set_spawning_paused", true)
+	if _game_over_panel != null:
+		_game_over_panel.visible = true
+	if _game_over_score_label != null:
+		_game_over_score_label.text = "Final Score: %d" % score
+
+
+func restart_game() -> void:
+	_is_game_over = false
+	score = 0
+	player_hp = max_hp
+	combo = 0
+	_combo_timer = 0.0
+	_flash_alpha = 0.0
+	if _damage_flash != null:
+		_damage_flash.color = Color(0.92, 0.08, 0.06, 0.0)
+	if _game_over_panel != null:
+		_game_over_panel.visible = false
+
+	var spawner := get_parent()
+	if spawner != null:
+		if spawner.has_method("clear_active_fruits"):
+			spawner.call("clear_active_fruits")
+		if spawner.has_method("set_spawning_paused"):
+			spawner.call("set_spawning_paused", false)
+
+	score_changed.emit(score)
+	health_changed.emit(player_hp, max_hp)
+	_update_hud()
+
+
+func _spawn_popup(world_pos: Vector3, text: String, color: Color) -> void:
+	if _popup_layer == null or _camera == null or _camera.is_position_behind(world_pos):
+		return
+	var screen_pos := _camera.unproject_position(world_pos)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = screen_pos - Vector2(40.0, 20.0)
+	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 5)
+	_popup_layer.add_child(lbl)
+
+	var tw := lbl.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 48.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.65).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(lbl.queue_free)
+
+
+func _update_hud() -> void:
 	if _score_label != null:
 		_score_label.text = "Score: %d" % score
+	if _health_label != null:
+		_health_label.text = "HP: %d / %d" % [player_hp, max_hp]
+		var hp_ratio := float(player_hp) / float(maxi(max_hp, 1))
+		if hp_ratio <= 0.3:
+			_health_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2))
+		elif hp_ratio <= 0.6:
+			_health_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.25))
+		else:
+			_health_label.add_theme_color_override("font_color", Color(0.45, 0.95, 0.5))
+	if _combo_label != null:
+		_combo_label.visible = combo >= 2
+		_combo_label.text = "Combo x%d!" % mini(combo, 5)

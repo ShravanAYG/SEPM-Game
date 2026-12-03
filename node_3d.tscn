@@ -2,9 +2,10 @@
 
 [ext_resource type="PackedScene" uid="uid://ut6u4u21hcfj" path="res://scene.gltf" id="1_a202f"]
 [ext_resource type="PackedScene" uid="uid://3ccp44iydfs8" path="res://floor_concrete/scene.gltf" id="1_noarx"]
-[ext_resource type="PackedScene" uid="uid://c3cpl6m60qb2l" path="res://peanut/scene.gltf" id="3_a0tk4"]
-[ext_resource type="Script" path="res://peanut_spawner.gd" id="4_spawner"]
+[ext_resource type="Script" path="res://scripts/fruit_spawner.gd" id="4_spawner"]
 [ext_resource type="Script" path="res://hammer_controller.gd" id="5_hammer"]
+[ext_resource type="PackedScene" uid="uid://bwepk2k45bbjf" path="res://free_iron_rod/scene.gltf" id="6_ironrod"]
+[ext_resource type="PackedScene" uid="uid://6agcppbcl0qw" path="res://bloody_baseball_bat_with_nails/scene.gltf" id="7_bat"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_6oi1r"]
 
@@ -19,9 +20,6 @@ height = 2.5359728
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hitbox"]
 radius = 0.92
 height = 2.65
-
-[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_peanut"]
-bounce = 0.45
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.28, 0.52, 0.84, 1)
@@ -40,9 +38,7 @@ ambient_light_sky_contribution = 0.75
 ambient_light_energy = 0.6
 tonemap_mode = 2
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ck1b4"]
-radius = 15.212891
-height = 72.37558
+[sub_resource type="ButtonGroup" id="ButtonGroup_tools"]
 
 [node name="Node3D" type="Node3D" unique_id=1770057917]
 script = ExtResource("4_spawner")
@@ -93,6 +89,14 @@ freeze = true
 [node name="mallet" parent="." unique_id=1774766421 instance=ExtResource("1_a202f")]
 script = ExtResource("5_hammer")
 
+[node name="IronRodVisual" parent="mallet" instance=ExtResource("6_ironrod")]
+transform = Transform3D(-6.33815e-10, -0.02, 0, 0.0145, -8.74228e-10, 0, 0, 0, 0.02, 0.082, 0.9, -0.9)
+visible = false
+
+[node name="BloodyBatVisual" parent="mallet" instance=ExtResource("7_bat")]
+transform = Transform3D(3.4, 0, 0, 0, -1.48619e-07, -3.4, 0, 3.4, -1.48619e-07, 0.01, 0.9, -0.86)
+visible = false
+
 [node name="CollisionShape3D" type="CollisionShape3D" parent="mallet" unique_id=1148302667]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.018620454, 0.9417654, -0.9511851)
 shape = SubResource("CapsuleShape3D_4lmw5")
@@ -127,35 +131,137 @@ light_indirect_energy = 1.5
 area_size = Vector2(3.5, 3.5)
 area_range = 24.0
 
-[node name="peanut" parent="." unique_id=1727928998 instance=ExtResource("3_a0tk4")]
-transform = Transform3D(0.016964342, 0, 0, 0, 0.015890472, 0, 0, 0, 0.014621262, 0, 0, 1.0046825)
-mass = 0.021
-physics_material_override = SubResource("PhysicsMaterial_peanut")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="peanut" unique_id=1374459559]
-transform = Transform3D(-4.3709907e-08, 0.99999654, -4.3709253e-08, 0, -4.3711214e-08, -0.99997556, -0.99995804, -4.370997e-08, 1.9106357e-15, -0.7358172, -0.5280895, 3.2162706e-08)
-shape = SubResource("CapsuleShape3D_ck1b4")
-
 [node name="HUD" type="CanvasLayer" parent="." unique_id=881122334]
+
+[node name="DamageFlash" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.92, 0.08, 0.06, 0)
+
+[node name="PopupLayer" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="ScoreLabel" type="Label" parent="HUD" unique_id=881122335]
 offset_left = 24.0
-offset_top = 20.0
-offset_right = 280.0
-offset_bottom = 72.0
+offset_top = 18.0
+offset_right = 320.0
+offset_bottom = 68.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 36
 text = "Score: 0"
 
+[node name="HealthLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 66.0
+offset_right = 320.0
+offset_bottom = 104.0
+theme_override_colors/font_color = Color(0.45, 0.95, 0.5, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 26
+text = "HP: 100 / 100"
+
+[node name="ComboLabel" type="Label" parent="HUD"]
+visible = false
+offset_left = 24.0
+offset_top = 104.0
+offset_right = 320.0
+offset_bottom = 140.0
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
+text = "Combo x2!"
+
 [node name="HintLabel" type="Label" parent="HUD" unique_id=881122336]
 offset_left = 24.0
-offset_top = 74.0
-offset_right = 420.0
-offset_bottom = 104.0
-theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.9)
+offset_top = 142.0
+offset_right = 640.0
+offset_bottom = 172.0
+theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.92)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 18
-text = "Move Mouse & Left-Click to Smash!"
+theme_override_font_sizes/font_size = 17
+text = "Mouse & Left-Click to Smash! [1/2/3] Tools — Avoid Red Chillies!"
+
+[node name="ToolBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -58.0
+offset_right = 220.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="iron_rod" type="Button" parent="HUD/ToolBar"]
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tools")
+text = "[1] Iron Rod (1 dmg)"
+
+[node name="mallet" type="Button" parent="HUD/ToolBar"]
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_tools")
+text = "[2] Mallet (3 dmg)"
+
+[node name="bloody_bat" type="Button" parent="HUD/ToolBar"]
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tools")
+text = "[3] Bloody Bat (5 dmg)"
+
+[node name="GameOverPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -100.0
+offset_right = 180.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="HUD/GameOverPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.3, 0.25, 1)
+theme_override_font_sizes/font_size = 30
+text = "CHILLI OVERLOAD!"
+horizontal_alignment = 1
+
+[node name="FinalScoreLabel" type="Label" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Final Score: 0"
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="HUD/GameOverPanel/VBoxContainer"]
+layout_mode = 2
+text = "Play Again (R)"

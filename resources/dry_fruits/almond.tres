@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DryFruitData" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://almonds/scene.gltf" id="1_model"]
+[ext_resource type="Script" path="res://scripts/dry_fruit_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+fruit_name = "Almond"
+model_scene = ExtResource("1_model")
+model_scale = Vector3(0.012, 0.012, 0.012)
+model_offset = Vector3(-0.163, 0.104, -0.096)
+max_hp = 2
+points_reward = 25
+mass = 0.045
+bounce = 0.4
+friction = 0.5
+collider_radius = 0.26
+collider_height = 1.06
+plume_color = Color(0.84, 0.46, 0.18, 0.95)
+spawn_weight = 2.4

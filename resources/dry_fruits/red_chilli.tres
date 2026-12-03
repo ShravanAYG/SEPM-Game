@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DryFruitData" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://red_chilli__-_3d_scan_-__agisoftnaturechallenge/scene.gltf" id="1_model"]
+[ext_resource type="Script" path="res://scripts/dry_fruit_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+fruit_name = "Red Chilli"
+model_scene = ExtResource("1_model")
+model_scale = Vector3(0.68, 0.68, 0.68)
+model_offset = Vector3(-0.012, 0.02, -0.064)
+max_hp = 1
+points_reward = 0
+mass = 0.04
+bounce = 0.45
+friction = 0.45
+collider_radius = 0.26
+collider_height = 1.42
+is_hazard = true
+hazard_damage = 25
+plume_color = Color(0.9, 0.14, 0.12, 0.95)
+spawn_weight = 1.4

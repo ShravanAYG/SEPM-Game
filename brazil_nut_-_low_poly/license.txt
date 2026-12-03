@@ -1,0 +1,11 @@
+Model Information:
+* title:	Brazil Nut - low poly
+* source:	https://sketchfab.com/3d-models/brazil-nut-low-poly-31d660fbe6d649af8a9d5f608d15c460
+* author:	ddthree (https://sketchfab.com/ddthree)
+
+Model License:
+* license type:	CC-BY-NC-ND-4.0 (http://creativecommons.org/licenses/by-nc-nd/4.0/)
+* requirements:	Author must be credited. No commercial use. Modified versions can not be distributed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Brazil Nut - low poly" (https://sketchfab.com/3d-models/brazil-nut-low-poly-31d660fbe6d649af8a9d5f608d15c460) by ddthree (https://sketchfab.com/ddthree) licensed under CC-BY-NC-ND-4.0 (http://creativecommons.org/licenses/by-nc-nd/4.0/)

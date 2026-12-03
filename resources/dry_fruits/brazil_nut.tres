@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DryFruitData" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://brazil_nut_-_low_poly/scene.gltf" id="1_model"]
+[ext_resource type="Script" path="res://scripts/dry_fruit_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+fruit_name = "Brazil Nut"
+model_scene = ExtResource("1_model")
+model_scale = Vector3(12.5, 12.5, 12.5)
+model_offset = Vector3(-0.039, -0.037, 0.006)
+max_hp = 3
+points_reward = 45
+mass = 0.07
+bounce = 0.35
+friction = 0.55
+collider_radius = 0.38
+collider_height = 1.14
+collider_rotation_deg = Vector3(0, 0, 90)
+plume_color = Color(0.75, 0.5, 0.26, 0.95)
+spawn_weight = 1.8
