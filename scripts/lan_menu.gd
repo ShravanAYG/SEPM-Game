@@ -12,6 +12,7 @@ extends Control
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_host_button.pressed.connect(_on_host_pressed)
 	_leave_button.pressed.connect(_on_leave_pressed)
@@ -85,8 +86,10 @@ func _refresh_status() -> void:
 		_status_label.text = "Status: Solo Mode"
 		_leave_button.disabled = true
 	elif LanManager.is_lan_host():
-		_status_label.text = "Status: Hosting on UDP:%d / ENet:%d (%d players)" % [
-			LanManager.DISCOVERY_PORT,
+		var ips := LanManager.get_local_lan_ips()
+		var ip_str := ", ".join(ips) if not ips.is_empty() else "127.0.0.1"
+		_status_label.text = "Hosting on %s:%d (%d players)" % [
+			ip_str,
 			LanManager.tcp_port,
 			LanManager.players.size(),
 		]
@@ -126,6 +129,7 @@ func _refresh_servers(servers: Array[Dictionary]) -> void:
 		]
 		var join_btn := Button.new()
 		join_btn.text = "Join"
+		join_btn.custom_minimum_size = Vector2(96, 46)
 		join_btn.pressed.connect(_on_join_discovered.bind(str(srv.get("ip", "127.0.0.1")), int(srv.get("port", LanManager.DEFAULT_TCP_PORT))))
 		row.add_child(info)
 		row.add_child(join_btn)

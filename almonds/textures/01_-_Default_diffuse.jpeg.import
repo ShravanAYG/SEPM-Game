@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv37kqvei0t6m"
 path.s3tc="res://.godot/imported/01_-_Default_diffuse.jpeg-1c14ef3fb0b9ad0080c927fd59ca216c.s3tc.ctex"
+path.etc2="res://.godot/imported/01_-_Default_diffuse.jpeg-1c14ef3fb0b9ad0080c927fd59ca216c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://almonds/textures/01_-_Default_diffuse.jpeg"
-dest_files=["res://.godot/imported/01_-_Default_diffuse.jpeg-1c14ef3fb0b9ad0080c927fd59ca216c.s3tc.ctex"]
+dest_files=["res://.godot/imported/01_-_Default_diffuse.jpeg-1c14ef3fb0b9ad0080c927fd59ca216c.s3tc.ctex", "res://.godot/imported/01_-_Default_diffuse.jpeg-1c14ef3fb0b9ad0080c927fd59ca216c.etc2.ctex"]
 
 [params]
 

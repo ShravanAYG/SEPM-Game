@@ -127,9 +127,13 @@ func host_lan_game(player_name: String = "", port: int = DEFAULT_TCP_PORT, durat
 	match_duration_sec = maxf(duration_sec, 15.0)
 
 	var peer := ENetMultiplayerPeer.new()
+	peer.set_bind_ip("0.0.0.0")
 	var err := peer.create_server(tcp_port, maxi(max_players - 1, 1))
 	if err != OK:
-		connection_state_changed.emit("Host failed (error %d)" % err)
+		peer = ENetMultiplayerPeer.new()
+		err = peer.create_server(tcp_port, maxi(max_players - 1, 1))
+	if err != OK:
+		connection_state_changed.emit("Host failed (err %d). Check Wi-Fi & Android INTERNET permission." % err)
 		return err
 
 	multiplayer.multiplayer_peer = peer
@@ -186,8 +190,9 @@ func start_lan_match(duration_sec: float = DEFAULT_MATCH_DURATION_SEC) -> void:
 	for pid in players.keys():
 		players[pid]["score"] = 0
 		players[pid]["hp"] = 100
-	_rpc_sync_players.rpc(players)
-	_rpc_match_started.rpc(_match_start_server_ms, _match_end_server_ms)
+	if is_peer_connected() and not multiplayer.get_peers().is_empty():
+		_rpc_sync_players.rpc(players)
+		_rpc_match_started.rpc(_match_start_server_ms, _match_end_server_ms)
 	peer_list_changed.emit()
 	match_state_changed.emit(true, match_duration_sec)
 
@@ -242,9 +247,26 @@ func _send_discovery_beacon() -> void:
 	var bytes := JSON.stringify(payload).to_utf8_buffer()
 	_udp_broadcaster.set_dest_address("255.255.255.255", DISCOVERY_PORT)
 	_udp_broadcaster.put_packet(bytes)
+	# Send subnet-directed broadcasts (critical for Android Wi-Fi hotspots)
+	for ip_addr in get_local_lan_ips():
+		var parts := ip_addr.split(".")
+		if parts.size() == 4:
+			var bcast := "%s.%s.%s.255" % [parts[0], parts[1], parts[2]]
+			_udp_broadcaster.set_dest_address(bcast, DISCOVERY_PORT)
+			_udp_broadcaster.put_packet(bytes)
 	# Also send to localhost so local multi-instance LAN testing works cleanly
 	_udp_broadcaster.set_dest_address("127.0.0.1", DISCOVERY_PORT)
 	_udp_broadcaster.put_packet(bytes)
+
+
+func get_local_lan_ips() -> PackedStringArray:
+	var result := PackedStringArray()
+	for addr in IP.get_local_addresses():
+		if addr.contains(":") or addr.begins_with("127.") or addr == "0.0.0.0":
+			continue
+		if not result.has(addr):
+			result.append(addr)
+	return result
 
 
 func _poll_discovery_listener() -> void:

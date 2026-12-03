@@ -18,20 +18,15 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameManager="*res://scripts/game_manager.gd"
+LanManager="*res://scripts/lan_manager.gd"
 AudioManager="*res://scripts/audio_manager.gd"
 SoundFX="*res://scripts/sound_fx.gd"
-LanManager="*res://scripts/lan_manager.gd"
 
 [display]
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation="sensor_landscape"
-
-[input_devices]
-
-pointing/emulate_mouse_from_touch=true
-pointing/emulate_touch_from_mouse=false
 
 [physics]
 
@@ -40,3 +35,4 @@ pointing/emulate_touch_from_mouse=false
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+textures/vram_compression/import_etc2_astc=true

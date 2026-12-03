@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d360jom4ttgdc"
 path.s3tc="res://.godot/imported/Rod__AO_tga_baseColor.png-9433048b95c93fd7e30f994667065074.s3tc.ctex"
+path.etc2="res://.godot/imported/Rod__AO_tga_baseColor.png-9433048b95c93fd7e30f994667065074.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://free_iron_rod/textures/Rod__AO_tga_baseColor.png"
-dest_files=["res://.godot/imported/Rod__AO_tga_baseColor.png-9433048b95c93fd7e30f994667065074.s3tc.ctex"]
+dest_files=["res://.godot/imported/Rod__AO_tga_baseColor.png-9433048b95c93fd7e30f994667065074.s3tc.ctex", "res://.godot/imported/Rod__AO_tga_baseColor.png-9433048b95c93fd7e30f994667065074.etc2.ctex"]
 
 [params]
 
