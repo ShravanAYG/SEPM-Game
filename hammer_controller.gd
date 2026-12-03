@@ -58,6 +58,9 @@ const TOOLS := {
 @export var arena_bounds_max: Vector3 = Vector3(6.5, -2.15, 4.0)
 @export var max_hp: int = 100
 @export var combo_window: float = 1.6
+@export var masala_fever_duration: float = 5.0
+@export var masala_fever_time_scale: float = 0.55
+@export var chilli_stun_duration: float = 0.42
 @export var camera_path: NodePath = NodePath("../Camera3D")
 @export var score_label_path: NodePath = NodePath("../HUD/ScoreLabel")
 
@@ -83,7 +86,9 @@ var _hitbox_shape: CollisionShape3D
 var _score_label: Label
 var _health_label: Label
 var _combo_label: Label
+var _fever_label: Label
 var _damage_flash: ColorRect
+var _fever_flash: ColorRect
 var _popup_layer: Control
 var _game_over_panel: Control
 var _game_over_score_label: Label
@@ -91,11 +96,14 @@ var _tool_buttons: Dictionary = {}
 var _has_mouse_aim: bool = false
 var _mouse_position: Vector2 = Vector2.ZERO
 var _combo_timer: float = 0.0
+var _fever_timer: float = 0.0
+var _stun_timer: float = 0.0
 var _is_game_over: bool = false
 var _flash_alpha: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("tool_controller")
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
 	player_hp = max_hp
@@ -127,6 +135,10 @@ func _ready() -> void:
 	_update_hud()
 
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
 func _bind_hud() -> void:
 	_score_label = get_node_or_null(score_label_path) as Label
 	var hud := get_node_or_null("../HUD")
@@ -135,7 +147,9 @@ func _bind_hud() -> void:
 
 	_health_label = hud.get_node_or_null("HealthLabel") as Label
 	_combo_label = hud.get_node_or_null("ComboLabel") as Label
+	_fever_label = hud.get_node_or_null("FeverLabel") as Label
 	_damage_flash = hud.get_node_or_null("DamageFlash") as ColorRect
+	_fever_flash = hud.get_node_or_null("FeverFlash") as ColorRect
 	_popup_layer = hud.get_node_or_null("PopupLayer") as Control
 	_game_over_panel = hud.get_node_or_null("GameOverPanel") as Control
 	if _game_over_panel != null:
@@ -216,7 +230,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func trigger_swing() -> void:
-	if _is_game_over:
+	if _is_game_over or _stun_timer > 0.0:
 		return
 	if _state == SwingState.IDLE or _state == SwingState.RETURNING:
 		_start_swing_down()
@@ -233,6 +247,23 @@ func _start_swing_down() -> void:
 
 
 func _process(delta: float) -> void:
+	var unscaled_delta := delta / maxf(Engine.time_scale, 0.05)
+
+	if _stun_timer > 0.0:
+		_stun_timer = maxf(0.0, _stun_timer - unscaled_delta)
+
+	if _fever_timer > 0.0:
+		_fever_timer -= unscaled_delta
+		if _fever_timer <= 0.0:
+			_end_masala_fever()
+		else:
+			if _fever_label != null:
+				_fever_label.visible = true
+				_fever_label.text = "MASALA FEVER! %.1fs" % _fever_timer
+			if _fever_flash != null:
+				var pulse := 0.14 + 0.05 * sin(Time.get_ticks_msec() * 0.01)
+				_fever_flash.color = Color(1.0, 0.78, 0.16, pulse)
+
 	if _combo_timer > 0.0:
 		_combo_timer -= delta
 		if _combo_timer <= 0.0:
@@ -240,7 +271,7 @@ func _process(delta: float) -> void:
 			_update_hud()
 
 	if _flash_alpha > 0.0 and _damage_flash != null:
-		_flash_alpha = maxf(0.0, _flash_alpha - delta * 1.4)
+		_flash_alpha = maxf(0.0, _flash_alpha - unscaled_delta * 1.4)
 		_damage_flash.color = Color(0.92, 0.08, 0.06, _flash_alpha)
 
 	if _camera != null:
@@ -353,34 +384,7 @@ func _try_hit_nut(body: Node3D) -> void:
 		var result := fruit.apply_tool_hit(_swing_id, dmg, impulse, hit_pos, fling_impulse)
 		if not bool(result.get("hit", false)):
 			return
-
-		if bool(result.get("flung", false)):
-			_shake_strength = maxf(_shake_strength, 0.025)
-			_spawn_popup(hit_pos, "FLUNG!", Color(0.68, 0.9, 1.0))
-			return
-
-		if bool(result.get("hazard", false)):
-			var hp_dmg := int(result.get("hazard_damage", 25))
-			_apply_player_damage(hp_dmg, hit_pos)
-			return
-
-		if bool(result.get("shattered", false)):
-			combo += 1
-			_combo_timer = combo_window
-			var mult := mini(combo, 5)
-			var pts := int(result.get("points", 10)) * mult
-			score += pts
-			_shake_strength = maxf(_shake_strength, 0.06)
-			score_changed.emit(score)
-			var label_text := "+%d" % pts if mult <= 1 else "+%d x%d!" % [pts, mult]
-			_spawn_popup(hit_pos, label_text, Color(1.0, 0.92, 0.45))
-		else:
-			_shake_strength = maxf(_shake_strength, 0.03)
-			var hp_left := int(result.get("hp_left", 1))
-			var m_hp := int(result.get("max_hp", 1))
-			_spawn_popup(hit_pos, "CRACK! (%d/%d)" % [hp_left, m_hp], Color(0.95, 0.85, 0.72))
-
-		_update_hud()
+		_handle_fruit_result(result, hit_pos, false)
 		return
 
 	# Fallback for plain RigidBody3D nuts
@@ -393,6 +397,81 @@ func _try_hit_nut(body: Node3D) -> void:
 	score += 10
 	score_changed.emit(score)
 	_update_hud()
+
+
+func on_kernel_chain_hit(result: Dictionary) -> void:
+	if _is_game_over or not bool(result.get("hit", false)):
+		return
+	var hit_pos: Vector3 = result.get("world_pos", Vector3.ZERO)
+	_handle_fruit_result(result, hit_pos, true)
+
+
+func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) -> void:
+	if bool(result.get("flung", false)):
+		_shake_strength = maxf(_shake_strength, 0.025)
+		_spawn_popup(hit_pos, "FLUNG!", Color(0.68, 0.9, 1.0))
+		return
+
+	if bool(result.get("hazard", false)):
+		var hp_dmg := int(result.get("hazard_damage", 25))
+		_stun_timer = chilli_stun_duration
+		_state = SwingState.RETURNING
+		_state_time = 0.0
+		_swing_queued = false
+		_apply_player_damage(hp_dmg, hit_pos)
+		return
+
+	if bool(result.get("shattered", false)):
+		combo += 1
+		_combo_timer = combo_window
+		var mult := mini(combo, 5)
+		var base_pts := int(result.get("points", 10))
+		var pts := base_pts * mult
+		score += pts
+		_shake_strength = maxf(_shake_strength, 0.075 if is_chain else 0.06)
+		score_changed.emit(score)
+
+		if bool(result.get("hazard_detonated", false)):
+			_spawn_popup(hit_pos, "CHILLI BLAST! +%d" % pts, Color(1.0, 0.62, 0.16))
+		elif bool(result.get("fever_trigger", false)):
+			_activate_masala_fever()
+			_spawn_popup(hit_pos, "MASALA FEVER! +%d" % pts, Color(1.0, 0.9, 0.25))
+		elif is_chain:
+			_spawn_popup(hit_pos, "CHAIN! +%d" % pts, Color(1.0, 0.82, 0.35))
+		else:
+			var label_text := "+%d" % pts if mult <= 1 else "+%d x%d!" % [pts, mult]
+			_spawn_popup(hit_pos, label_text, Color(1.0, 0.92, 0.45))
+	else:
+		_shake_strength = maxf(_shake_strength, 0.03)
+		var hp_left := int(result.get("hp_left", 1))
+		var m_hp := int(result.get("max_hp", 1))
+		var crack_prefix := "CHAIN CRACK!" if is_chain else "CRACK!"
+		_spawn_popup(hit_pos, "%s (%d/%d)" % [crack_prefix, hp_left, m_hp], Color(0.95, 0.85, 0.72))
+
+	_update_hud()
+
+
+func _activate_masala_fever() -> void:
+	_fever_timer = masala_fever_duration
+	Engine.time_scale = masala_fever_time_scale
+	var spawner := get_parent()
+	if spawner != null and spawner.has_method("set_masala_fever"):
+		spawner.call("set_masala_fever", true)
+	if _fever_label != null:
+		_fever_label.visible = true
+		_fever_label.text = "MASALA FEVER! %.1fs" % _fever_timer
+
+
+func _end_masala_fever() -> void:
+	_fever_timer = 0.0
+	Engine.time_scale = 1.0
+	var spawner := get_parent()
+	if spawner != null and spawner.has_method("set_masala_fever"):
+		spawner.call("set_masala_fever", false)
+	if _fever_label != null:
+		_fever_label.visible = false
+	if _fever_flash != null:
+		_fever_flash.color = Color(1.0, 0.78, 0.16, 0.0)
 
 
 func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
@@ -411,6 +490,7 @@ func _apply_player_damage(amount: int, world_pos: Vector3) -> void:
 
 func _trigger_game_over() -> void:
 	_is_game_over = true
+	_end_masala_fever()
 	var spawner := get_parent()
 	if spawner != null and spawner.has_method("set_spawning_paused"):
 		spawner.call("set_spawning_paused", true)
@@ -426,7 +506,9 @@ func restart_game() -> void:
 	player_hp = max_hp
 	combo = 0
 	_combo_timer = 0.0
+	_stun_timer = 0.0
 	_flash_alpha = 0.0
+	_end_masala_fever()
 	if _damage_flash != null:
 		_damage_flash.color = Color(0.92, 0.08, 0.06, 0.0)
 	if _game_over_panel != null:

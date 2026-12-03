@@ -17,5 +17,6 @@ friction = 0.55
 collider_radius = 0.38
 collider_height = 1.14
 collider_rotation_deg = Vector3(0, 0, 90)
+kernel_burst_count = 3
 plume_color = Color(0.75, 0.5, 0.26, 0.95)
 spawn_weight = 1.8

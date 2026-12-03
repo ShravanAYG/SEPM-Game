@@ -1,6 +1,9 @@
 class_name DryFruit
 extends RigidBody3D
 
+const KERNEL_PROJECTILE_SCENE: PackedScene = preload("res://scenes/kernel_projectile.tscn")
+const MAX_CHAIN_DEPTH: int = 3
+
 @export var data: DryFruitData
 
 var hp: int = 1
@@ -9,6 +12,7 @@ var _last_hit_swing_id: int = -1
 var _last_flung_swing_id: int = -1
 var _visual_root: Node3D
 var _collision_shape: CollisionShape3D
+var _crack_overlay_mat: StandardMaterial3D
 var _age: float = 0.0
 var _max_lifetime: float = 16.0
 
@@ -55,6 +59,7 @@ func configure(p_data: DryFruitData) -> void:
 	_consumed = false
 	_last_hit_swing_id = -1
 	_last_flung_swing_id = -1
+	_crack_overlay_mat = null
 
 	var mat := PhysicsMaterial.new()
 	mat.bounce = data.bounce
@@ -127,13 +132,13 @@ func can_be_hit_by_swing(swing_id: int) -> bool:
 	return not _consumed and not freeze and swing_id != _last_hit_swing_id and swing_id != _last_flung_swing_id
 
 
+func can_be_hit_by_kernel() -> bool:
+	return not _consumed and not freeze
+
+
 func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos: Vector3, fling_impulse: Vector3 = Vector3.ZERO) -> Dictionary:
 	if not can_be_hit_by_swing(swing_id) or data == null:
 		return {"hit": false}
-
-	var plume_pos := hit_world_pos if hit_world_pos != Vector3.ZERO else global_position
-	var parent_node := get_parent() if get_parent() != null else get_tree().current_scene
-
 	# Only smash/score/damage when the nut is on the floor; otherwise fling it!
 	if not is_on_floor_for_smash():
 		_last_flung_swing_id = swing_id
@@ -157,11 +162,39 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 			"fruit_name": data.fruit_name,
 			"world_pos": global_position,
 		}
-
 	_last_hit_swing_id = swing_id
+	return _resolve_damage(damage, impulse, hit_world_pos, false, 0)
+
+
+func apply_kernel_hit(damage: int, impulse: Vector3, hit_world_pos: Vector3, chain_depth: int = 1) -> Dictionary:
+	if not can_be_hit_by_kernel() or data == null:
+		return {"hit": false}
+	return _resolve_damage(damage, impulse, hit_world_pos, true, chain_depth)
+
+
+func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from_kernel: bool, chain_depth: int) -> Dictionary:
+	var plume_pos := hit_world_pos if hit_world_pos != Vector3.ZERO else global_position
+	var parent_node := get_parent() if get_parent() != null else get_tree().current_scene
 
 	if data.is_hazard:
 		_consumed = true
+		if from_kernel:
+			# Indirect Kernel Blast detonates Chilli Bombs cleanly for bonus points
+			HitPlume.spawn(parent_node, plume_pos, Color(1.0, 0.58, 0.16, 0.98), 1.35, 28)
+			queue_free()
+			return {
+				"hit": true,
+				"hazard": false,
+				"hazard_detonated": true,
+				"points": data.indirect_hazard_bonus,
+				"shattered": true,
+				"chain_hit": true,
+				"chain_depth": chain_depth,
+				"fever_trigger": false,
+				"fruit_name": data.fruit_name,
+				"plume_color": Color(1.0, 0.58, 0.16, 0.98),
+				"world_pos": global_position,
+			}
 		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 24)
 		apply_central_impulse(impulse)
 		queue_free()
@@ -169,9 +202,12 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 			"hit": true,
 			"flung": false,
 			"hazard": true,
+			"hazard_detonated": false,
 			"hazard_damage": data.hazard_damage,
 			"points": 0,
 			"shattered": true,
+			"chain_hit": false,
+			"fever_trigger": false,
 			"fruit_name": data.fruit_name,
 			"plume_color": data.plume_color,
 			"world_pos": global_position,
@@ -181,19 +217,26 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 	if hp <= 0:
 		_consumed = true
 		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 26)
+		if data.kernel_burst_count > 0 and chain_depth < MAX_CHAIN_DEPTH:
+			_spawn_kernel_burst(parent_node, chain_depth + 1)
 		queue_free()
 		return {
 			"hit": true,
 			"flung": false,
 			"hazard": false,
+			"hazard_detonated": false,
 			"points": data.points_reward,
 			"shattered": true,
+			"chain_hit": from_kernel,
+			"chain_depth": chain_depth,
+			"fever_trigger": data.is_fever_trigger,
 			"fruit_name": data.fruit_name,
 			"plume_color": data.plume_color,
 			"world_pos": global_position,
 		}
 
-	# Non-lethal crack on floor: small plume of the nut's color + physical knockback + squash pulse
+	# Non-lethal crack on floor: update crack visual overlay, emit plume, knockback, and squash pulse
+	_update_crack_overlay()
 	HitPlume.spawn(parent_node, plume_pos, data.plume_color, 0.85, 16)
 	apply_central_impulse(impulse)
 	apply_torque_impulse(Vector3(
@@ -207,14 +250,84 @@ func apply_tool_hit(swing_id: int, damage: int, impulse: Vector3, hit_world_pos:
 		"hit": true,
 		"flung": false,
 		"hazard": false,
+		"hazard_detonated": false,
 		"points": 0,
 		"shattered": false,
+		"chain_hit": from_kernel,
+		"chain_depth": chain_depth,
+		"fever_trigger": false,
 		"hp_left": hp,
 		"max_hp": data.max_hp,
 		"fruit_name": data.fruit_name,
 		"plume_color": data.plume_color,
 		"world_pos": global_position,
 	}
+
+
+func _spawn_kernel_burst(parent_node: Node, next_chain_depth: int) -> void:
+	if parent_node == null or KERNEL_PROJECTILE_SCENE == null:
+		return
+
+	var nearby_targets: Array[DryFruit] = []
+	var my_pos := global_position
+	for child in parent_node.get_children():
+		if child is DryFruit and child != self and child.can_be_hit_by_kernel():
+			var candidate := child as DryFruit
+			if candidate.global_position.distance_to(my_pos) <= 13.0:
+				nearby_targets.append(candidate)
+
+	nearby_targets.sort_custom(func(a: DryFruit, b: DryFruit) -> bool:
+		return a.global_position.distance_squared_to(my_pos) < b.global_position.distance_squared_to(my_pos)
+	)
+
+	var count := data.kernel_burst_count
+	var base_angle := randf() * TAU
+	for i in range(count):
+		var kernel := KERNEL_PROJECTILE_SCENE.instantiate() as Area3D
+		if kernel == null:
+			continue
+		parent_node.add_child(kernel)
+
+		var target_fruit: DryFruit = nearby_targets[i] if i < nearby_targets.size() else null
+		var launch_dir: Vector3
+		if target_fruit != null:
+			launch_dir = (target_fruit.global_position - my_pos).normalized()
+		else:
+			var angle := base_angle + (TAU * float(i) / float(maxi(count, 1)))
+			launch_dir = Vector3(cos(angle), randf_range(0.15, 0.55), sin(angle)).normalized()
+
+		kernel.call(
+			"setup",
+			my_pos + launch_dir * 0.28,
+			launch_dir,
+			data.kernel_damage,
+			next_chain_depth,
+			get_instance_id(),
+			target_fruit,
+			data.plume_color
+		)
+
+
+func _update_crack_overlay() -> void:
+	if _visual_root == null or data == null or data.max_hp <= 1:
+		return
+	var damage_ratio := clampf(1.0 - float(hp) / float(data.max_hp), 0.0, 1.0)
+	if _crack_overlay_mat == null:
+		_crack_overlay_mat = StandardMaterial3D.new()
+		_crack_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_crack_overlay_mat.roughness = 0.95
+		_apply_overlay_recursive(_visual_root, _crack_overlay_mat)
+	_crack_overlay_mat.albedo_color = Color(0.22, 0.09, 0.04, 0.22 + 0.36 * damage_ratio)
+	_crack_overlay_mat.emission_enabled = true
+	_crack_overlay_mat.emission = Color(0.85, 0.35, 0.08, 1.0)
+	_crack_overlay_mat.emission_energy_multiplier = 0.25 + 0.55 * damage_ratio
+
+
+func _apply_overlay_recursive(node: Node, mat: Material) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).material_overlay = mat
+	for child in node.get_children():
+		_apply_overlay_recursive(child, mat)
 
 
 func _play_crack_pulse() -> void:

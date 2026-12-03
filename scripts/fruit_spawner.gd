@@ -7,6 +7,7 @@ extends Node3D
 	preload("res://resources/dry_fruits/brazil_nut.tres"),
 	preload("res://resources/dry_fruits/coconut.tres"),
 	preload("res://resources/dry_fruits/red_chilli.tres"),
+	preload("res://resources/dry_fruits/golden_cardamom.tres"),
 ]
 @export var spawn_interval: float = 0.65
 @export var min_spawn_interval: float = 0.35
@@ -17,6 +18,7 @@ extends Node3D
 var _timer: float = 0.0
 var _elapsed: float = 0.0
 var _paused: bool = false
+var _masala_fever: bool = false
 var _active_fruits: Array[DryFruit] = []
 
 
@@ -30,13 +32,19 @@ func _process(delta: float) -> void:
 
 	_elapsed += delta
 	var current_interval := maxf(min_spawn_interval, spawn_interval - _elapsed * 0.004)
+	if _masala_fever:
+		current_interval *= 0.42
 	_timer += delta
 	if _timer >= current_interval:
 		_timer -= current_interval
 		_spawn_fruit()
-		# Occasional double volley as pace ramps up
-		if _elapsed > 10.0 and randf() < 0.25:
+		# Occasional double volley as pace ramps up (or guaranteed nut rain during Masala Fever)
+		if _masala_fever or (_elapsed > 10.0 and randf() < 0.25):
 			_spawn_fruit()
+
+
+func set_masala_fever(active: bool) -> void:
+	_masala_fever = active
 
 
 func set_spawning_paused(paused: bool) -> void:
@@ -50,24 +58,35 @@ func clear_active_fruits() -> void:
 	_active_fruits.clear()
 	_timer = 0.0
 	_elapsed = 0.0
+	_masala_fever = false
 
 
 func _pick_weighted_fruit() -> DryFruitData:
-	var total_weight := 0.0
+	var candidates: Array[DryFruitData] = []
 	for item in fruit_catalog:
+		if item == null:
+			continue
+		if _masala_fever and (item.is_hazard or item.is_fever_trigger):
+			continue
+		candidates.append(item)
+	if candidates.is_empty():
+		candidates = fruit_catalog
+
+	var total_weight := 0.0
+	for item in candidates:
 		if item != null:
 			total_weight += maxf(item.spawn_weight, 0.01)
 	if total_weight <= 0.0:
-		return fruit_catalog[0]
+		return candidates[0]
 	var roll := randf() * total_weight
 	var acc := 0.0
-	for item in fruit_catalog:
+	for item in candidates:
 		if item == null:
 			continue
 		acc += maxf(item.spawn_weight, 0.01)
 		if roll <= acc:
 			return item
-	return fruit_catalog[0]
+	return candidates[0]
 
 
 func _pick_spawn_position() -> Vector3:
