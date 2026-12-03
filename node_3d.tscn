@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://3ccp44iydfs8" path="res://floor_concrete/scene.gltf" id="1_noarx"]
 [ext_resource type="PackedScene" uid="uid://c3cpl6m60qb2l" path="res://peanut/scene.gltf" id="3_a0tk4"]
 [ext_resource type="Script" path="res://peanut_spawner.gd" id="4_spawner"]
+[ext_resource type="Script" path="res://hammer_controller.gd" id="5_hammer"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_6oi1r"]
 
@@ -14,6 +15,10 @@ height = 3.299068
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_6oi1r"]
 radius = 0.79228514
 height = 2.5359728
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hitbox"]
+radius = 0.92
+height = 2.65
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_peanut"]
 bounce = 0.45
@@ -26,80 +31,50 @@ height = 72.37558
 script = ExtResource("4_spawner")
 
 [node name="Node3D" type="Node3D" parent="." unique_id=1529038057]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.853973, 0.15075493, 29.828547)
-
-[node name="floor5" parent="Node3D" unique_id=1500814132 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.99572, 0, 0)
-freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor5" unique_id=1859351536]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 0, 22.95)
 
 [node name="floor" parent="Node3D" unique_id=423365358 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.216713, -0.15075493, -21.206413)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 0)
 freeze = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor" unique_id=1916909119]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
 shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor2" parent="Node3D" unique_id=1421901756 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14449787, 0, -21.206413)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 0)
 freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor2" unique_id=2048251913]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor3" parent="Node3D" unique_id=232915281 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.675198, 0, -38.401505)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 0)
 freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor3" unique_id=1626145535]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor4" parent="Node3D" unique_id=1676792597 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.268723, 0, -20.812805)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, -22.85)
 freeze = true
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor4" unique_id=1353303092]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
+[node name="floor5" parent="Node3D" unique_id=1500814132 instance=ExtResource("1_noarx")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, -22.85)
+freeze = true
 
 [node name="floor6" parent="Node3D" unique_id=1141759959 instance=ExtResource("1_noarx")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, -22.85)
 freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor6" unique_id=1458496857]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor7" parent="Node3D" unique_id=2124820442 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -38.67373)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 22.85)
 freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor7" unique_id=143679600]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor8" parent="Node3D" unique_id=177267713 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.04927, 0, -38.67373)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 22.85)
 freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor8" unique_id=1719273038]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
 
 [node name="floor9" parent="Node3D" unique_id=128608498 instance=ExtResource("1_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.04927, 0, 0.23814392)
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 22.85)
 freeze = true
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor9" unique_id=172799650]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2604837, -2.735773, -7.4470196)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
-
 [node name="mallet" parent="." unique_id=1774766421 instance=ExtResource("1_a202f")]
+script = ExtResource("5_hammer")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="mallet" unique_id=1148302667]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.018620454, 0.9417654, -0.9511851)
@@ -108,6 +83,12 @@ shape = SubResource("CapsuleShape3D_4lmw5")
 [node name="CollisionShape3D2" type="CollisionShape3D" parent="mallet" unique_id=1114236077]
 transform = Transform3D(1, 0, 0, 0, -4.3711385e-08, -0.99999994, 0, 0.99999994, -4.3711385e-08, 0.0186, 1.7804356, -0.8561935)
 shape = SubResource("CapsuleShape3D_6oi1r")
+
+[node name="Hitbox" type="Area3D" parent="mallet" unique_id=987654321]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="mallet/Hitbox" unique_id=987654322]
+transform = Transform3D(1, 0, 0, 0, -4.3711385e-08, -0.99999994, 0, 0.99999994, -4.3711385e-08, 0.0186, 1.7804356, -0.8561935)
+shape = SubResource("CapsuleShape3D_hitbox")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=797687004]
 transform = Transform3D(-0.7763511, -0.19653068, -0.5988779, -0.4176061, 0.8720594, 0.25518137, 0.47210616, 0.4482054, -0.7590967, -0.14131594, 2.075935, -5.8062887)
@@ -125,3 +106,27 @@ physics_material_override = SubResource("PhysicsMaterial_peanut")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="peanut" unique_id=1374459559]
 transform = Transform3D(-4.3709907e-08, 0.99999654, -4.3709253e-08, 0, -4.3711214e-08, -0.99997556, -0.99995804, -4.370997e-08, 1.9106357e-15, -0.7358172, -0.5280895, 3.2162706e-08)
 shape = SubResource("CapsuleShape3D_ck1b4")
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=881122334]
+
+[node name="ScoreLabel" type="Label" parent="HUD" unique_id=881122335]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 280.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 36
+text = "Score: 0"
+
+[node name="HintLabel" type="Label" parent="HUD" unique_id=881122336]
+offset_left = 24.0
+offset_top = 74.0
+offset_right = 340.0
+offset_bottom = 104.0
+theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 0.9)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "Press SPACE to smash!"
