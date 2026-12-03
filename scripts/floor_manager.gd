@@ -60,7 +60,21 @@ func equip_floor(floor_id: String) -> void:
 		phys.friction = fd.friction
 		_configure_floor_bodies(inst, phys)
 
+	_sync_existing_fruits(fd)
 	floor_changed.emit(fd)
+
+
+func _sync_existing_fruits(fd: FloorData) -> void:
+	if get_parent() == null:
+		return
+	for child in get_parent().get_children():
+		if child is DryFruit and is_instance_valid(child):
+			var fruit := child as DryFruit
+			if fruit.physics_material_override != null:
+				fruit.physics_material_override.bounce = fd.bounce
+				fruit.physics_material_override.friction = fd.friction
+			if fd.linear_damping_on_touch <= 0.0:
+				fruit.linear_damp = 0.0
 
 
 func _configure_floor_bodies(node: Node, phys: PhysicsMaterial) -> void:

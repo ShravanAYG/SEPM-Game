@@ -135,8 +135,6 @@ func _on_reset_save_pressed() -> void:
 	_clear_reset_confirm()
 	if GameManager != null:
 		GameManager.reset_save()
-	if AudioManager != null:
-		AudioManager.play_sfx("crack", -4.0)
 	if SoundFX != null:
 		SoundFX.play_equip()
 	_rebuild_cards()
@@ -297,8 +295,6 @@ func _create_floor_card(fd: FloorData) -> PanelContainer:
 
 func _on_redeem_tool_pressed(tool_id: String, cost: int) -> void:
 	if GameManager != null and GameManager.redeem_tool(tool_id, cost):
-		if AudioManager != null:
-			AudioManager.play_sfx("shop_buy", -2.0)
 		if SoundFX != null:
 			SoundFX.play_redeem()
 	_rebuild_cards()
@@ -313,8 +309,8 @@ func _on_equip_tool_pressed(tool_id: String) -> void:
 
 func _on_redeem_floor_pressed(floor_id: String, cost: int) -> void:
 	if GameManager != null and GameManager.redeem_floor(floor_id, cost):
-		if AudioManager != null:
-			AudioManager.play_sfx("shop_buy", -2.0)
+		if SoundFX != null:
+			SoundFX.play_redeem()
 	_rebuild_cards()
 
 
