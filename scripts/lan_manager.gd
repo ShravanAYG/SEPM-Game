@@ -115,6 +115,10 @@ func is_lan_host() -> bool:
 	return mode == NetMode.HOST
 
 
+func is_peer_connected() -> bool:
+	return multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
 func host_lan_game(player_name: String = "", port: int = DEFAULT_TCP_PORT, duration_sec: float = DEFAULT_MATCH_DURATION_SEC) -> int:
 	stop_networking()
 	if not player_name.strip_edges().is_empty():
@@ -311,7 +315,7 @@ func get_match_remaining_sec() -> float:
 
 
 func _send_time_ping() -> void:
-	if mode != NetMode.CLIENT:
+	if mode != NetMode.CLIENT or not is_peer_connected():
 		return
 	_rpc_time_ping.rpc_id(1, Time.get_ticks_msec())
 
@@ -369,9 +373,10 @@ func report_local_stats(new_score: int, new_hp: int, tool_id: String) -> void:
 		players[my_id]["hp"] = new_hp
 		players[my_id]["tool_id"] = tool_id
 	if mode == NetMode.HOST:
-		_rpc_sync_players.rpc(players)
+		if is_peer_connected() and not multiplayer.get_peers().is_empty():
+			_rpc_sync_players.rpc(players)
 		peer_list_changed.emit()
-	else:
+	elif is_peer_connected():
 		_rpc_submit_player_stats.rpc_id(1, new_score, new_hp, tool_id)
 
 

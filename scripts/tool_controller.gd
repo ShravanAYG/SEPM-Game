@@ -436,7 +436,7 @@ func _process(delta: float) -> void:
 		_pose_sync_timer += unscaled_delta
 		if _pose_sync_timer >= 0.05:
 			_pose_sync_timer = 0.0
-			if multiplayer.multiplayer_peer != null:
+			if LanManager.is_peer_connected() and not multiplayer.get_peers().is_empty():
 				_rpc_sync_tool_pose.rpc(global_transform, active_tool_id)
 		_interpolate_remote_tools(unscaled_delta)
 
@@ -799,7 +799,7 @@ func _update_lan_timer_hud() -> void:
 	if _match_timer_label != null:
 		_match_timer_label.visible = active and LanManager.lan_match_active
 		var rem := int(ceilf(LanManager.get_match_remaining_sec()))
-		var mins := rem / 60
+		var mins := int(floorf(float(rem) / 60.0))
 		var secs := rem % 60
 		_match_timer_label.text = "TIME %02d:%02d" % [mins, secs]
 	if _sync_status_label != null:

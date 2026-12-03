@@ -150,7 +150,7 @@ func _spawn_fruit() -> void:
 
 	_spawn_fruit_instance(fid, chosen, start_pos, rot, lin_vel, ang_vel)
 
-	if LanManager != null and LanManager.is_lan_host() and multiplayer.multiplayer_peer != null:
+	if LanManager != null and LanManager.is_lan_host() and LanManager.is_peer_connected() and not multiplayer.get_peers().is_empty():
 		var cat_idx := fruit_catalog.find(chosen)
 		var server_ms := LanManager.get_synced_server_ms()
 		_rpc_spawn_fruit.rpc(fid, cat_idx, start_pos, rot, lin_vel, ang_vel, server_ms)
@@ -198,15 +198,19 @@ func _rpc_spawn_fruit(fid: int, catalog_idx: int, start_pos: Vector3, rot: Vecto
 
 
 func broadcast_fruit_outcome(fid: int, new_hp: int, shattered: bool, hit_pos: Vector3, flung: bool, fling_vel: Vector3) -> void:
-	if LanManager == null or not LanManager.is_lan_active() or multiplayer.multiplayer_peer == null:
+	if LanManager == null or not LanManager.is_lan_active() or not LanManager.is_peer_connected() or multiplayer.get_peers().is_empty():
 		return
 	_rpc_apply_fruit_outcome.rpc(fid, new_hp, shattered, hit_pos, flung, fling_vel)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_apply_fruit_outcome(fid: int, new_hp: int, shattered: bool, hit_pos: Vector3, flung: bool, fling_vel: Vector3) -> void:
-	var fruit := _fruits_by_id.get(fid) as DryFruit
-	if is_instance_valid(fruit):
+	var raw = _fruits_by_id.get(fid, null)
+	if raw == null or not is_instance_valid(raw):
+		_fruits_by_id.erase(fid)
+		return
+	var fruit := raw as DryFruit
+	if fruit != null:
 		fruit.apply_remote_sync_outcome(new_hp, shattered, hit_pos, flung, fling_vel)
 		if shattered:
 			_fruits_by_id.erase(fid)
@@ -217,6 +221,7 @@ func _prune_invalid() -> void:
 	for f in _active_fruits:
 		if is_instance_valid(f):
 			kept.append(f)
-		elif f != null:
-			_fruits_by_id.erase(f.fruit_id)
 	_active_fruits = kept
+	for fid in _fruits_by_id.keys():
+		if not is_instance_valid(_fruits_by_id[fid]):
+			_fruits_by_id.erase(fid)
