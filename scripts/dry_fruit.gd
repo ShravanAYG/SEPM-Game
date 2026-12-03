@@ -7,19 +7,25 @@ const MAX_CHAIN_DEPTH: int = 3
 @export var data: DryFruitData
 
 var hp: int = 1
+var roasted: bool = false
+
 var _consumed: bool = false
 var _last_hit_swing_id: int = -1
 var _last_flung_swing_id: int = -1
 var _visual_root: Node3D
 var _collision_shape: CollisionShape3D
 var _crack_overlay_mat: StandardMaterial3D
+var _roast_overlay_mat: StandardMaterial3D
 var _age: float = 0.0
 var _max_lifetime: float = 16.0
+var _roast_timer: float = 0.0
+var _floor_sfx_cooldown: float = 0.0
 
 
 func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 6
+	body_entered.connect(_on_body_entered)
 	_ensure_nodes()
 	if data != null:
 		configure(data)
@@ -27,6 +33,14 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	if _floor_sfx_cooldown > 0.0:
+		_floor_sfx_cooldown = maxf(0.0, _floor_sfx_cooldown - delta)
+	if roasted:
+		_roast_timer -= delta
+		if _roast_timer <= 0.0:
+			roasted = false
+			_roast_timer = 0.0
+			_refresh_visual_overlay()
 	if _age >= _max_lifetime or global_position.y < -12.0:
 		queue_free()
 
@@ -56,15 +70,20 @@ func configure(p_data: DryFruitData) -> void:
 	max_contacts_reported = 6
 	hp = maxi(data.max_hp, 1)
 	mass = maxf(data.mass, 0.01)
+	roasted = false
+	_roast_timer = 0.0
 	_consumed = false
 	_last_hit_swing_id = -1
 	_last_flung_swing_id = -1
 	_crack_overlay_mat = null
+	_roast_overlay_mat = null
 
+	var floor_data := _get_active_floor_data()
 	var mat := PhysicsMaterial.new()
-	mat.bounce = data.bounce
-	mat.friction = data.friction
+	mat.bounce = floor_data.bounce if floor_data != null else data.bounce
+	mat.friction = floor_data.friction if floor_data != null else data.friction
 	physics_material_override = mat
+	linear_damp = 0.0
 
 	if data.collider_is_sphere:
 		var sphere := SphereShape3D.new()
@@ -216,6 +235,9 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 	hp -= maxi(damage, 1)
 	if hp <= 0:
 		_consumed = true
+		var floor_data := _get_active_floor_data()
+		var roast_mult := floor_data.roast_multiplier if (roasted and floor_data != null) else 2
+		var final_points := data.points_reward * (roast_mult if roasted else 1)
 		HitPlume.spawn(parent_node, plume_pos, data.plume_color, 1.15, 26)
 		if data.kernel_burst_count > 0 and chain_depth < MAX_CHAIN_DEPTH:
 			_spawn_kernel_burst(parent_node, chain_depth + 1)
@@ -225,7 +247,8 @@ func _resolve_damage(damage: int, impulse: Vector3, hit_world_pos: Vector3, from
 			"flung": false,
 			"hazard": false,
 			"hazard_detonated": false,
-			"points": data.points_reward,
+			"points": final_points,
+			"roasted": roasted,
 			"shattered": true,
 			"chain_hit": from_kernel,
 			"chain_depth": chain_depth,
@@ -308,6 +331,54 @@ func _spawn_kernel_burst(parent_node: Node, next_chain_depth: int) -> void:
 		)
 
 
+func _get_active_floor_data() -> FloorData:
+	if not is_inside_tree():
+		return null
+	var mgr := get_tree().get_first_node_in_group("floor_manager")
+	if mgr != null:
+		return mgr.get("active_floor") as FloorData
+	return null
+
+
+func _on_body_entered(body: Node) -> void:
+	if _consumed or data == null:
+		return
+	if not body.is_in_group("arena_floor"):
+		return
+	var floor_data := _get_active_floor_data()
+	if floor_data == null:
+		return
+
+	if physics_material_override != null:
+		physics_material_override.bounce = floor_data.bounce
+		physics_material_override.friction = floor_data.friction
+
+	if floor_data.linear_damping_on_touch > 0.0:
+		linear_damp = floor_data.linear_damping_on_touch
+		linear_velocity = Vector3(linear_velocity.x * 0.35, minf(linear_velocity.y, 0.5), linear_velocity.z * 0.35)
+		angular_velocity *= 0.35
+	else:
+		linear_damp = 0.0
+
+	if _floor_sfx_cooldown <= 0.0:
+		_floor_sfx_cooldown = 0.24
+		var audio := get_node_or_null("/root/AudioManager")
+		if audio != null and not floor_data.bounce_sfx.is_empty():
+			audio.call("play_sfx", floor_data.bounce_sfx, -6.0)
+
+	if floor_data.roasts_nuts and not data.is_hazard:
+		var was_roasted := roasted
+		roasted = true
+		_roast_timer = floor_data.roast_duration
+		_refresh_visual_overlay()
+		if not was_roasted:
+			var parent_node := get_parent() if get_parent() != null else get_tree().current_scene
+			HitPlume.spawn(parent_node, global_position, Color(1.0, 0.55, 0.16, 0.78), 0.75, 10)
+			if floor_data.thermal_pop_impulse > 0.0:
+				var scaled_pop := floor_data.thermal_pop_impulse * maxf(mass, 0.03) / 0.04
+				apply_central_impulse(Vector3(randf_range(-0.04, 0.04), scaled_pop, randf_range(-0.04, 0.04)))
+
+
 func _update_crack_overlay() -> void:
 	if _visual_root == null or data == null or data.max_hp <= 1:
 		return
@@ -316,11 +387,29 @@ func _update_crack_overlay() -> void:
 		_crack_overlay_mat = StandardMaterial3D.new()
 		_crack_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_crack_overlay_mat.roughness = 0.95
-		_apply_overlay_recursive(_visual_root, _crack_overlay_mat)
 	_crack_overlay_mat.albedo_color = Color(0.22, 0.09, 0.04, 0.22 + 0.36 * damage_ratio)
 	_crack_overlay_mat.emission_enabled = true
 	_crack_overlay_mat.emission = Color(0.85, 0.35, 0.08, 1.0)
 	_crack_overlay_mat.emission_energy_multiplier = 0.25 + 0.55 * damage_ratio
+	_refresh_visual_overlay()
+
+
+func _refresh_visual_overlay() -> void:
+	if _visual_root == null:
+		return
+	if roasted:
+		if _roast_overlay_mat == null:
+			_roast_overlay_mat = StandardMaterial3D.new()
+			_roast_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_roast_overlay_mat.albedo_color = Color(1.0, 0.48, 0.12, 0.36)
+			_roast_overlay_mat.emission_enabled = true
+			_roast_overlay_mat.emission = Color(1.0, 0.42, 0.06, 1.0)
+			_roast_overlay_mat.emission_energy_multiplier = 1.25
+		_apply_overlay_recursive(_visual_root, _roast_overlay_mat)
+	elif _crack_overlay_mat != null:
+		_apply_overlay_recursive(_visual_root, _crack_overlay_mat)
+	else:
+		_apply_overlay_recursive(_visual_root, null)
 
 
 func _apply_overlay_recursive(node: Node, mat: Material) -> void:

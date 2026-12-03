@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_thali"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brass"]
+albedo_color = Color(0.88, 0.7, 0.24, 1)
+metallic = 0.9
+roughness = 0.22
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_thali"]
+material = SubResource("StandardMaterial3D_brass")
+size = Vector2(90, 90)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brass_rim"]
+albedo_color = Color(0.96, 0.8, 0.34, 1)
+metallic = 0.94
+roughness = 0.16
+
+[sub_resource type="TorusMesh" id="TorusMesh_rim"]
+material = SubResource("StandardMaterial3D_brass_rim")
+inner_radius = 5.6
+outer_radius = 5.95
+rings = 40
+ring_segments = 14
+
+[node name="ThaliFloor" type="Node3D"]
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FloorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
+shape = SubResource("WorldBoundaryShape3D_thali")
+
+[node name="BrassSurface" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -2.82, 1)
+mesh = SubResource("PlaneMesh_thali")
+
+[node name="ThaliRim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.45, 0, 0, 0, 1, 1.5, -2.76, 0.5)
+mesh = SubResource("TorusMesh_rim")

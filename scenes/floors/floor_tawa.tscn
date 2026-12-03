@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_tawa"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iron"]
+albedo_color = Color(0.11, 0.11, 0.13, 1)
+metallic = 0.78
+roughness = 0.42
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_tawa"]
+material = SubResource("StandardMaterial3D_iron")
+size = Vector2(90, 90)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ember"]
+albedo_color = Color(1, 0.38, 0.08, 1)
+emission_enabled = true
+emission = Color(1, 0.34, 0.05, 1)
+emission_energy_multiplier = 1.8
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring1"]
+material = SubResource("StandardMaterial3D_ember")
+inner_radius = 2.6
+outer_radius = 2.75
+rings = 32
+ring_segments = 12
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring2"]
+material = SubResource("StandardMaterial3D_ember")
+inner_radius = 5.2
+outer_radius = 5.38
+rings = 36
+ring_segments = 12
+
+[node name="TawaFloor" type="Node3D"]
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FloorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
+shape = SubResource("WorldBoundaryShape3D_tawa")
+
+[node name="GriddleSurface" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -2.82, 1)
+mesh = SubResource("PlaneMesh_tawa")
+
+[node name="HeatRingInner" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.25, 0, 0, 0, 1, 1.5, -2.8, 0.5)
+mesh = SubResource("TorusMesh_ring1")
+
+[node name="HeatRingOuter" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.25, 0, 0, 0, 1, 1.5, -2.8, 0.5)
+mesh = SubResource("TorusMesh_ring2")

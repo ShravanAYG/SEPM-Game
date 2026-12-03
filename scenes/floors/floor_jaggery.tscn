@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_jaggery"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
+albedo_color = Color(0.45, 0.26, 0.11, 1)
+roughness = 0.35
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_board"]
+material = SubResource("StandardMaterial3D_wood")
+size = Vector2(90, 90)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jaggery"]
+albedo_color = Color(0.74, 0.42, 0.12, 0.92)
+roughness = 0.16
+clearcoat_enabled = true
+clearcoat = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_glaze"]
+material = SubResource("StandardMaterial3D_jaggery")
+top_radius = 6.2
+bottom_radius = 6.4
+height = 0.04
+radial_segments = 32
+
+[node name="JaggeryFloor" type="Node3D"]
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FloorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
+shape = SubResource("WorldBoundaryShape3D_jaggery")
+
+[node name="WoodSurface" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -2.82, 1)
+mesh = SubResource("PlaneMesh_board")
+
+[node name="JaggeryGlaze" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -2.8, 0.5)
+mesh = SubResource("CylinderMesh_glaze")

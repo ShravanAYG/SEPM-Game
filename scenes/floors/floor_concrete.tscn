@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://3ccp44iydfs8" path="res://floor_concrete/scene.gltf" id="1_tile"]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_concrete"]
+
+[node name="ConcreteFloor" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 0, 22.95)
+
+[node name="floor" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 0)
+freeze = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
+shape = SubResource("WorldBoundaryShape3D_concrete")
+
+[node name="floor2" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 0)
+freeze = true
+
+[node name="floor3" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 0)
+freeze = true
+
+[node name="floor4" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, -22.85)
+freeze = true
+
+[node name="floor5" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, -22.85)
+freeze = true
+
+[node name="floor6" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, -22.85)
+freeze = true
+
+[node name="floor7" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 22.85)
+freeze = true
+
+[node name="floor8" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 22.85)
+freeze = true
+
+[node name="floor9" parent="." instance=ExtResource("1_tile")]
+transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 22.85)
+freeze = true

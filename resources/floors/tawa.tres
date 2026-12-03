@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FloorData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floor_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/floors/floor_tawa.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+floor_id = "tawa"
+display_name = "Sizzling Cast-Iron Tawa"
+cost = 150
+floor_scene = ExtResource("2_scene")
+bounce = 0.18
+friction = 0.45
+roasts_nuts = true
+roast_duration = 2.0
+roast_multiplier = 2
+thermal_pop_impulse = 0.035
+linear_damping_on_touch = 0.0
+bounce_sfx = "sizzle"
+description = "Hot cast-iron griddle! Landed nuts sizzle & glow Roasted (2x points for 2.0s) with a thermal pop."

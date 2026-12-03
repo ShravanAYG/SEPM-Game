@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FloorData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floor_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/floors/floor_concrete.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+floor_id = "concrete"
+display_name = "Concrete Courtyard"
+cost = 0
+floor_scene = ExtResource("2_scene")
+bounce = 0.45
+friction = 0.5
+roasts_nuts = false
+roast_duration = 2.0
+roast_multiplier = 2
+thermal_pop_impulse = 0.0
+linear_damping_on_touch = 0.0
+bounce_sfx = "bounce_stone"
+description = "Balanced ricochet (0.45 bounce). Reliable second-chance hits across the courtyard."

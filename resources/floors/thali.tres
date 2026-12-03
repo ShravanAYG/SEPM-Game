@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FloorData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/floor_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/floors/floor_thali.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+floor_id = "thali"
+display_name = "Brass Festival Thali"
+cost = 350
+floor_scene = ExtResource("2_scene")
+bounce = 0.85
+friction = 0.25
+roasts_nuts = false
+roast_duration = 2.0
+roast_multiplier = 2
+thermal_pop_impulse = 0.0
+linear_damping_on_touch = 0.0
+bounce_sfx = "clang_brass"
+description = "High 0.85 bounce & metallic ring! Launches landed nuts right back into the strike zone."

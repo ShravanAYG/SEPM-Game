@@ -70,6 +70,8 @@ var _fever_flash: ColorRect
 var _popup_layer: Control
 var _shop_menu: Control
 var _shop_button: Button
+var _pause_overlay: Control
+var _pause_button: Button
 var _game_over_panel: Control
 var _game_over_score_label: Label
 var _tool_buttons: Dictionary = {}
@@ -165,10 +167,16 @@ func _bind_hud() -> void:
 	_popup_layer = hud.get_node_or_null("PopupLayer") as Control
 	_shop_menu = hud.get_node_or_null("ShopMenu") as Control
 	_shop_button = hud.get_node_or_null("ShopButton") as Button
+	_pause_overlay = hud.get_node_or_null("PauseOverlay") as Control
+	_pause_button = hud.get_node_or_null("PauseButton") as Button
 	if _shop_button != null:
 		_shop_button.pressed.connect(_toggle_shop)
+	if _pause_button != null:
+		_pause_button.pressed.connect(_open_pause_menu)
 	if _shop_menu != null and _shop_menu.has_method("setup"):
-		_shop_menu.call("setup", tool_catalog)
+		var floor_mgr := get_tree().get_first_node_in_group("floor_manager")
+		var floors: Array[FloorData] = floor_mgr.call("get_floor_catalog") if (floor_mgr != null and floor_mgr.has_method("get_floor_catalog")) else []
+		_shop_menu.call("setup", tool_catalog, floors)
 
 	_game_over_panel = hud.get_node_or_null("GameOverPanel") as Control
 	if _game_over_panel != null:
@@ -253,6 +261,11 @@ func _refresh_toolbar_buttons() -> void:
 		else:
 			btn.text = "[%d] %s (%d pts)" % [slot, td.display_name, td.cost]
 		btn.button_pressed = (td.tool_id == active_tool_id)
+
+
+func _open_pause_menu() -> void:
+	if _pause_overlay != null and _pause_overlay.has_method("open_pause_menu"):
+		_pause_overlay.call("open_pause_menu")
 
 
 func _toggle_shop(force_open: bool = false) -> void:
@@ -345,6 +358,9 @@ func _start_swing_down() -> void:
 	_state_time = 0.0
 	_swing_start_angle_deg = _current_angle_deg
 	_swing_queued = false
+	if AudioManager != null:
+		var td: ToolData = _tools_by_id.get(active_tool_id, null)
+		AudioManager.play_sfx("saw_hum" if (td != null and td.is_continuous) else "swing", -5.0)
 
 
 func _process(delta: float) -> void:
@@ -420,6 +436,8 @@ func _physics_process(delta: float) -> void:
 				if _saw_tick_timer >= tick_int:
 					_saw_tick_timer -= tick_int
 					_swing_id += 1
+					if AudioManager != null:
+						AudioManager.play_sfx("saw_hum", -7.0)
 			elif _state_time >= hold_duration:
 				_state = SwingState.RETURNING
 				_state_time = 0.0
@@ -533,6 +551,8 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		_state = SwingState.RETURNING
 		_state_time = 0.0
 		_swing_queued = false
+		if AudioManager != null:
+			AudioManager.play_sfx("chilli_hit", -2.0)
 		_apply_player_damage(hp_dmg, hit_pos)
 		return
 
@@ -545,18 +565,24 @@ func _handle_fruit_result(result: Dictionary, hit_pos: Vector3, is_chain: bool) 
 		_award_points(pts)
 		_shake_strength = maxf(_shake_strength, 0.075 if is_chain else 0.06)
 
+		if AudioManager != null:
+			AudioManager.play_sfx("kernel_blast" if is_chain else "shatter", -3.0)
+
+		var roasted_tag := "ROASTED! " if bool(result.get("roasted", false)) else ""
 		if bool(result.get("hazard_detonated", false)):
 			_spawn_popup(hit_pos, "CHILLI BLAST! +%d" % pts, Color(1.0, 0.62, 0.16))
 		elif bool(result.get("fever_trigger", false)):
 			_activate_masala_fever()
 			_spawn_popup(hit_pos, "MASALA FEVER! +%d" % pts, Color(1.0, 0.9, 0.25))
 		elif is_chain:
-			_spawn_popup(hit_pos, "CHAIN! +%d" % pts, Color(1.0, 0.82, 0.35))
+			_spawn_popup(hit_pos, "%sCHAIN! +%d" % [roasted_tag, pts], Color(1.0, 0.82, 0.35))
 		else:
-			var label_text := "+%d" % pts if mult <= 1 else "+%d x%d!" % [pts, mult]
-			_spawn_popup(hit_pos, label_text, Color(1.0, 0.92, 0.45))
+			var label_text := "%s+%d" % [roasted_tag, pts] if mult <= 1 else "%s+%d x%d!" % [roasted_tag, pts, mult]
+			_spawn_popup(hit_pos, label_text, Color(1.0, 0.56, 0.2) if not roasted_tag.is_empty() else Color(1.0, 0.92, 0.45))
 	else:
 		_shake_strength = maxf(_shake_strength, 0.03)
+		if AudioManager != null:
+			AudioManager.play_sfx("crack", -4.0)
 		var hp_left := int(result.get("hp_left", 1))
 		var m_hp := int(result.get("max_hp", 1))
 		var crack_prefix := "CHAIN CRACK!" if is_chain else "CRACK!"
@@ -578,6 +604,8 @@ func _award_points(pts: int) -> void:
 func _activate_masala_fever() -> void:
 	_fever_timer = masala_fever_duration
 	Engine.time_scale = masala_fever_time_scale
+	if AudioManager != null:
+		AudioManager.play_sfx("fever", -2.0)
 	var spawner := get_parent()
 	if spawner != null and spawner.has_method("set_masala_fever"):
 		spawner.call("set_masala_fever", true)

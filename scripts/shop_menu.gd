@@ -1,10 +1,21 @@
 extends Control
 
+enum ShopTab {
+	TOOLS,
+	FLOORS,
+}
+
 var _tools: Array[ToolData] = []
+var _floors: Array[FloorData] = []
+var _active_tab: ShopTab = ShopTab.TOOLS
+
 var _balance_label: Label
 var _best_label: Label
 var _cards_container: VBoxContainer
 var _close_button: Button
+var _tools_tab_button: Button
+var _floors_tab_button: Button
+var _reset_save_button: Button
 
 
 func _ready() -> void:
@@ -15,19 +26,38 @@ func _ready() -> void:
 	_best_label = find_child("BestLabel", true, false) as Label
 	_cards_container = find_child("ToolsList", true, false) as VBoxContainer
 	_close_button = find_child("CloseButton", true, false) as Button
+	_tools_tab_button = find_child("ToolsTabButton", true, false) as Button
+	_floors_tab_button = find_child("FloorsTabButton", true, false) as Button
+	_reset_save_button = find_child("ResetSaveButton", true, false) as Button
+
 	if _close_button != null:
 		_close_button.pressed.connect(close_shop)
+	if _tools_tab_button != null:
+		_tools_tab_button.pressed.connect(_switch_tab.bind(ShopTab.TOOLS))
+	if _floors_tab_button != null:
+		_floors_tab_button.pressed.connect(_switch_tab.bind(ShopTab.FLOORS))
+	if _reset_save_button != null:
+		_reset_save_button.pressed.connect(_on_reset_save_pressed)
 
 	if GameManager != null:
 		GameManager.balance_changed.connect(_on_economy_changed)
-		GameManager.tool_unlocked.connect(_on_tool_changed)
-		GameManager.equipped_tool_changed.connect(_on_tool_changed)
+		GameManager.tool_unlocked.connect(_on_item_changed)
+		GameManager.equipped_tool_changed.connect(_on_item_changed)
+		GameManager.floor_unlocked.connect(_on_item_changed)
+		GameManager.equipped_floor_changed.connect(_on_item_changed)
 
 	_rebuild_cards()
 
 
-func setup(tools: Array[ToolData]) -> void:
+func setup(tools: Array[ToolData], floors: Array[FloorData] = []) -> void:
 	_tools = tools
+	_floors = floors
+	if is_node_ready():
+		_rebuild_cards()
+
+
+func set_floors(floors: Array[FloorData]) -> void:
+	_floors = floors
 	if is_node_ready():
 		_rebuild_cards()
 
@@ -41,6 +71,11 @@ func open_shop() -> void:
 func close_shop() -> void:
 	visible = false
 	get_tree().paused = false
+
+
+func _switch_tab(tab: ShopTab) -> void:
+	_active_tab = tab
+	_rebuild_cards()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,9 +92,17 @@ func _on_economy_changed(_val: int) -> void:
 		_rebuild_cards()
 
 
-func _on_tool_changed(_id: String) -> void:
+func _on_item_changed(_id: String) -> void:
 	if visible:
 		_rebuild_cards()
+
+
+func _on_reset_save_pressed() -> void:
+	if GameManager != null:
+		GameManager.reset_save()
+	if AudioManager != null:
+		AudioManager.play_sfx("crack", -4.0)
+	_rebuild_cards()
 
 
 func _rebuild_cards() -> void:
@@ -68,20 +111,32 @@ func _rebuild_cards() -> void:
 	if _best_label != null and GameManager != null:
 		_best_label.text = "Best Run Score: %d" % GameManager.best_score
 
+	if _tools_tab_button != null:
+		_tools_tab_button.button_pressed = (_active_tab == ShopTab.TOOLS)
+	if _floors_tab_button != null:
+		_floors_tab_button.button_pressed = (_active_tab == ShopTab.FLOORS)
+
 	if _cards_container == null:
 		return
 
 	for child in _cards_container.get_children():
 		child.queue_free()
 
-	for td in _tools:
-		if td == null:
-			continue
-		var card := _create_tool_card(td)
-		_cards_container.add_child(card)
+	if _active_tab == ShopTab.TOOLS:
+		for td in _tools:
+			if td != null:
+				_cards_container.add_child(_create_tool_card(td))
+	else:
+		if _floors.is_empty():
+			var mgr := get_tree().get_first_node_in_group("floor_manager")
+			if mgr != null and mgr.has_method("get_floor_catalog"):
+				_floors = mgr.call("get_floor_catalog")
+		for fd in _floors:
+			if fd != null:
+				_cards_container.add_child(_create_floor_card(fd))
 
 
-func _create_tool_card(td: ToolData) -> PanelContainer:
+func _create_card_shell() -> Dictionary:
 	var panel := PanelContainer.new()
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 14)
@@ -98,6 +153,13 @@ func _create_tool_card(td: ToolData) -> PanelContainer:
 	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_box.add_theme_constant_override("separation", 4)
 	hbox.add_child(info_box)
+	return {"panel": panel, "hbox": hbox, "info": info_box}
+
+
+func _create_tool_card(td: ToolData) -> PanelContainer:
+	var shell := _create_card_shell()
+	var info_box: VBoxContainer = shell["info"]
+	var hbox: HBoxContainer = shell["hbox"]
 
 	var title := Label.new()
 	var cost_text := "FREE" if td.cost <= 0 else "%d pts" % td.cost
@@ -135,23 +197,88 @@ func _create_tool_card(td: ToolData) -> PanelContainer:
 			action_btn.disabled = true
 		else:
 			action_btn.text = "Equip"
-			action_btn.pressed.connect(_on_equip_pressed.bind(td.tool_id))
+			action_btn.pressed.connect(_on_equip_tool_pressed.bind(td.tool_id))
 	else:
 		action_btn.text = "Redeem (%d)" % td.cost
 		action_btn.disabled = GameManager == null or not GameManager.can_redeem(td.tool_id, td.cost)
-		action_btn.pressed.connect(_on_redeem_pressed.bind(td.tool_id, td.cost))
+		action_btn.pressed.connect(_on_redeem_tool_pressed.bind(td.tool_id, td.cost))
 
 	hbox.add_child(action_btn)
-	return panel
+	return shell["panel"]
 
 
-func _on_redeem_pressed(tool_id: String, cost: int) -> void:
-	if GameManager != null:
-		GameManager.redeem_tool(tool_id, cost)
+func _create_floor_card(fd: FloorData) -> PanelContainer:
+	var shell := _create_card_shell()
+	var info_box: VBoxContainer = shell["info"]
+	var hbox: HBoxContainer = shell["hbox"]
+
+	var title := Label.new()
+	var cost_text := "FREE" if fd.cost <= 0 else "%d pts" % fd.cost
+	title.text = "%s — %s" % [fd.display_name, cost_text]
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	info_box.add_child(title)
+
+	var mod_text := "2x Roast Buff" if fd.roasts_nuts else ("Pin & Slow" if fd.linear_damping_on_touch > 0.0 else "Standard")
+	var stats := Label.new()
+	stats.text = "Bounce: %.2f  |  Friction: %.2f  |  %s" % [fd.bounce, fd.friction, mod_text]
+	stats.add_theme_font_size_override("font_size", 15)
+	stats.add_theme_color_override("font_color", Color(0.75, 0.95, 0.82))
+	info_box.add_child(stats)
+
+	if not fd.description.is_empty():
+		var desc := Label.new()
+		desc.text = fd.description
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 14)
+		desc.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+		info_box.add_child(desc)
+
+	var action_btn := Button.new()
+	action_btn.name = "FloorAction_" + fd.floor_id
+	action_btn.custom_minimum_size = Vector2(150, 44)
+	action_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	var unlocked := GameManager != null and GameManager.is_floor_unlocked(fd.floor_id)
+	var equipped := GameManager != null and GameManager.equipped_floor == fd.floor_id
+
+	if unlocked:
+		if equipped:
+			action_btn.text = "Active"
+			action_btn.disabled = true
+		else:
+			action_btn.text = "Use Arena"
+			action_btn.pressed.connect(_on_equip_floor_pressed.bind(fd.floor_id))
+	else:
+		action_btn.text = "Unlock (%d)" % fd.cost
+		action_btn.disabled = GameManager == null or not GameManager.can_redeem_floor(fd.floor_id, fd.cost)
+		action_btn.pressed.connect(_on_redeem_floor_pressed.bind(fd.floor_id, fd.cost))
+
+	hbox.add_child(action_btn)
+	return shell["panel"]
+
+
+func _on_redeem_tool_pressed(tool_id: String, cost: int) -> void:
+	if GameManager != null and GameManager.redeem_tool(tool_id, cost):
+		if AudioManager != null:
+			AudioManager.play_sfx("shop_buy", -2.0)
 	_rebuild_cards()
 
 
-func _on_equip_pressed(tool_id: String) -> void:
+func _on_equip_tool_pressed(tool_id: String) -> void:
 	if GameManager != null:
 		GameManager.equip_tool(tool_id)
+	_rebuild_cards()
+
+
+func _on_redeem_floor_pressed(floor_id: String, cost: int) -> void:
+	if GameManager != null and GameManager.redeem_floor(floor_id, cost):
+		if AudioManager != null:
+			AudioManager.play_sfx("shop_buy", -2.0)
+	_rebuild_cards()
+
+
+func _on_equip_floor_pressed(floor_id: String) -> void:
+	if GameManager != null:
+		GameManager.equip_floor(floor_id)
 	_rebuild_cards()

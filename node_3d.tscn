@@ -1,15 +1,14 @@
 [gd_scene format=3 uid="uid://bjvsitwe4d6sj"]
 
 [ext_resource type="PackedScene" uid="uid://ut6u4u21hcfj" path="res://scene.gltf" id="1_a202f"]
-[ext_resource type="PackedScene" uid="uid://3ccp44iydfs8" path="res://floor_concrete/scene.gltf" id="1_noarx"]
 [ext_resource type="Script" path="res://scripts/fruit_spawner.gd" id="4_spawner"]
 [ext_resource type="Script" path="res://scripts/tool_controller.gd" id="5_hammer"]
 [ext_resource type="PackedScene" uid="uid://bwepk2k45bbjf" path="res://free_iron_rod/scene.gltf" id="6_ironrod"]
 [ext_resource type="PackedScene" uid="uid://6agcppbcl0qw" path="res://bloody_baseball_bat_with_nails/scene.gltf" id="7_bat"]
 [ext_resource type="PackedScene" path="res://scenes/tools/electric_saw.tscn" id="8_saw"]
 [ext_resource type="PackedScene" path="res://ui/shop_menu.tscn" id="9_shop"]
-
-[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_6oi1r"]
+[ext_resource type="Script" path="res://scripts/floor_manager.gd" id="10_floormgr"]
+[ext_resource type="PackedScene" path="res://ui/pause_overlay.tscn" id="11_pause"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_4lmw5"]
 radius = 0.27786133
@@ -45,48 +44,8 @@ tonemap_mode = 2
 [node name="Node3D" type="Node3D" unique_id=1770057917]
 script = ExtResource("4_spawner")
 
-[node name="Node3D" type="Node3D" parent="." unique_id=1529038057]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 0, 22.95)
-
-[node name="floor" parent="Node3D" unique_id=423365358 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 0)
-freeze = true
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Node3D/floor" unique_id=1916909119]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.82, 0)
-shape = SubResource("WorldBoundaryShape3D_6oi1r")
-
-[node name="floor2" parent="Node3D" unique_id=1421901756 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 0)
-freeze = true
-
-[node name="floor3" parent="Node3D" unique_id=232915281 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 0)
-freeze = true
-
-[node name="floor4" parent="Node3D" unique_id=1676792597 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, -22.85)
-freeze = true
-
-[node name="floor5" parent="Node3D" unique_id=1500814132 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, -22.85)
-freeze = true
-
-[node name="floor6" parent="Node3D" unique_id=1141759959 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, -22.85)
-freeze = true
-
-[node name="floor7" parent="Node3D" unique_id=2124820442 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 0, 0, 22.85)
-freeze = true
-
-[node name="floor8" parent="Node3D" unique_id=177267713 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, 22.65, 0, 22.85)
-freeze = true
-
-[node name="floor9" parent="Node3D" unique_id=128608498 instance=ExtResource("1_noarx")]
-transform = Transform3D(0.999931, 0.011722, 0, -0.011722, 0.999918, 0.005189, 0.000061, -0.005189, 0.999987, -22.65, 0, 22.85)
-freeze = true
+[node name="FloorAnchor" type="Node3D" parent="." unique_id=1529038057]
+script = ExtResource("10_floormgr")
 
 [node name="mallet" parent="." unique_id=1774766421 instance=ExtResource("1_a202f")]
 script = ExtResource("5_hammer")
@@ -231,9 +190,9 @@ text = "Smash nuts on the floor! [1/2/3] Tools — [Tab] Shop — Avoid Red Chil
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -280.0
+offset_left = -410.0
 offset_top = 18.0
-offset_right = -150.0
+offset_right = -260.0
 offset_bottom = 54.0
 grow_horizontal = 0
 theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
@@ -247,12 +206,23 @@ horizontal_alignment = 2
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -136.0
+offset_left = -246.0
+offset_top = 16.0
+offset_right = -130.0
+offset_bottom = 54.0
+grow_horizontal = 0
+text = "Shop (Tab)"
+
+[node name="PauseButton" type="Button" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -120.0
 offset_top = 16.0
 offset_right = -20.0
 offset_bottom = 54.0
 grow_horizontal = 0
-text = "Shop (Tab)"
+text = "Pause (Esc)"
 
 [node name="ToolBar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 7
@@ -289,6 +259,9 @@ button_group = SubResource("ButtonGroup_tools")
 text = "[3] Electric Saw (1000 pts)"
 
 [node name="ShopMenu" parent="HUD" instance=ExtResource("9_shop")]
+visible = false
+
+[node name="PauseOverlay" parent="HUD" instance=ExtResource("11_pause")]
 visible = false
 
 [node name="GameOverPanel" type="PanelContainer" parent="HUD"]
