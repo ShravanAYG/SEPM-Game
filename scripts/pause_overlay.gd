@@ -42,7 +42,7 @@ func open_start_menu() -> void:
 	visible = true
 	get_tree().paused = true
 	if _title_label != null:
-		_title_label.text = "BEEJA BLASTER"
+		_title_label.text = "DRY FRUIT NINJA"
 	if _resume_button != null:
 		_resume_button.text = "Play Game"
 	if _restart_button != null:

@@ -1,4 +1,4 @@
-# Beeja Blaster
+# Dry Fruit Ninja
 
 A 3D arcade nut-smashing game built in **Godot 4.7** (`Forward Plus`, `Jolt Physics`). Track dry fruits with your mouse cursor and floor aim reticle, click to smash nuts that land on the floor (mid-air hits fling them!), trigger **Kernel Blast** chain reactions, and redeem points in the **Armory & Shop** to unlock stronger tools while avoiding **Red Chillies**!
 

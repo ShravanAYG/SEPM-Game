@@ -1,4 +1,4 @@
-# Beeja Blaster — Development Phases
+# Dry Fruit Ninja — Development Phases
 
 This document breaks down the implementation of [GAME_PLAN.md](GAME_PLAN.md) into concrete, verifiable development phases starting from the current codebase (`ed6d425`).
 

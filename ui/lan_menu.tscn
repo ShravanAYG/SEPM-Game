@@ -79,7 +79,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Beeja_Player"
+text = "Ninja_Player"
 
 [node name="HostButton" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/PlayerRow"]
 unique_name_in_owner = true

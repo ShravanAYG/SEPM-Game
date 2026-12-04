@@ -11,7 +11,7 @@ signal leaderboard_updated(entries: Array[Dictionary])
 
 const DEFAULT_TCP_PORT: int = 41778
 const DISCOVERY_PORT: int = 41777
-const DISCOVERY_MAGIC := "BEEJA_BLASTER_LAN_V1"
+const DISCOVERY_MAGIC := "DRY_FRUIT_NINJA_LAN_V1"
 const DEFAULT_MATCH_DURATION_SEC: float = 90.0
 const LEADERBOARD_PATH := "user://leaderboard.cfg"
 const MAX_LEADERBOARD_ENTRIES: int = 10
@@ -61,7 +61,7 @@ const PLAYER_COLORS := [
 
 
 func _ready() -> void:
-	local_player_name = "Beeja_%d" % (randi() % 900 + 100)
+	local_player_name = "Ninja_%d" % (randi() % 900 + 100)
 	load_leaderboard()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)

@@ -1,8 +1,8 @@
-# Beeja Blaster — Game Plan
+# Dry Fruit Ninja — Game Plan
 
 ## 1. Concept Overview
 
-**Beeja Blaster** is a 3D arcade smashing game inspired by *Fruit Ninja*, themed around **dry fruits and nuts**. Dry fruits launch into the arena from all directions in parabolic arcs; the player tracks them across the screen with their **mouse cursor** and **clicks** to strike and crack them open for points.
+**Dry Fruit Ninja** is a 3D arcade smashing game inspired by *Fruit Ninja*, themed around **dry fruits and nuts**. Dry fruits launch into the arena from all directions in parabolic arcs; the player tracks them across the screen with their **mouse cursor** and **clicks** to strike and crack them open for points.
 
 - **Risk & Reward**: Softer nuts crack in a single hit, while tougher hard-shelled nuts require multiple hits (or stronger tools) and grant significantly more points.
 - **Tool Progression**: Players redeem earned points to unlock and equip stronger tools — progressing from an **Iron Rod** → **Mallet** → **Electric Saw**.
@@ -12,7 +12,7 @@
 
 ## 1.5 Special Twist & Theme: "Pressurized Seeds" (*The Beeja Blast*)
 
-To live up to the name **Beeja Blaster** (*"Beeja"* = seed/nut) and set the game apart from a standard *Fruit Ninja* clone, the dry fruits are **hyper-pressurized, spice-charged seeds** with three interlocking twists:
+To live up to the **Dry Fruit Ninja** theme, the dry fruits are **hyper-pressurized, spice-charged seeds** with three interlocking twists:
 
 1. **Kernel Blast Chain Reactions**:
    - Cracking a hard-shelled dry fruit doesn't just vanish — **its pressurized inner kernels rocket outward** as high-speed projectiles (and a small shockwave).
@@ -29,7 +29,7 @@ To live up to the name **Beeja Blaster** (*"Beeja"* = seed/nut) and set the game
 
 Built in **Godot 4.7** (`Forward Plus` renderer, `Jolt Physics`):
 
-- [project.godot](project.godot) — Project configuration (`Beeja Blaseter`, main scene `node_3d.tscn`, Jolt Physics).
+- [project.godot](project.godot) — Project configuration (`Dry Fruit Ninja`, main scene `node_3d.tscn`, Jolt Physics).
 - [node_3d.tscn](node_3d.tscn) — Main 3D scene containing:
   - Leveled `3×3` tiled `floor_concrete` arena (`floor`–`floor9`) with `WorldBoundaryShape3D` floor collision.
   - `mallet` (`RigidBody3D` from [scene.gltf](scene.gltf)) controlled via [hammer_controller.gd](hammer_controller.gd) and `Hitbox` (`Area3D`).
@@ -117,7 +117,7 @@ Decouple the floor tiles from [node_3d.tscn](node_3d.tscn) into modular floor sc
 ## 6. Proposed Architecture & Directory Structure
 
 ```text
-beeja-blaseter/
+dry-fruit-ninja/
 ├── project.godot
 ├── GAME_PLAN.md
 ├── assets/                     # Models, textures, audio (migrated or referenced cleanly)
